@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { useAuth } from '@hooks/useAuth';
 import { useChatStore } from '@hooks/useChatStore';
+import { applyMembership } from '@lib/groupMembership';
 import { notifyFailure } from '@lib/notifyFailure';
 import * as api from '@lib/remoteGroups';
 import type { RemoteGroup } from '@lib/remoteGroups';
@@ -108,6 +109,8 @@ export const useGroupStore = create<GroupState>()((set, get) => ({
       notifyFailure(api.groupErrorMessage(error) ?? undefined);
       return;
     }
+    // The card shows "joined" at once; the reload then brings the real count and the group chat.
+    set(applyMembership(get(), groupId, true));
     await get().load();
   },
 
@@ -121,6 +124,7 @@ export const useGroupStore = create<GroupState>()((set, get) => ({
       return false;
     }
     useChatStore.getState().removeConversation(api.toGroupKey(groupId));
+    set(applyMembership(get(), groupId, false));
     await get().load();
     return true;
   },
