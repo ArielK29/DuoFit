@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { scheduleHint } from './scheduleHint.ts';
+import { dateConfirmQuestion, fullHebrewDate, needsDateConfirm, scheduleHint } from './scheduleHint.ts';
 
 const now = new Date(2026, 9, 22, 21, 30); // 22 October 2026, evening
 
@@ -25,4 +25,22 @@ test('scheduleHint: more than a month away warns and names the month count (the 
 
 test('scheduleHint: a time in the past is flagged, not described as the future', () => {
   assert.deepEqual(scheduleHint(new Date(2026, 9, 21, 18, 0), now), { text: 'התאריך כבר עבר', warn: true });
+});
+
+test('fullHebrewDate: weekday, day and month name', () => {
+  assert.equal(fullHebrewDate(new Date(2026, 9, 22, 18, 0)), 'יום חמישי, 22 באוקטובר');
+  assert.equal(fullHebrewDate(new Date(2026, 11, 22, 18, 0)), 'יום שלישי, 22 בדצמבר');
+  assert.equal(fullHebrewDate(new Date(2026, 10, 1, 9, 0)), 'יום ראשון, 1 בנובמבר');
+  assert.equal(fullHebrewDate(new Date(2026, 9, 24, 9, 0)), 'יום שבת, 24 באוקטובר');
+});
+
+test('needsDateConfirm: only a date more than 30 days ahead asks for confirmation', () => {
+  assert.equal(needsDateConfirm(new Date(2026, 9, 23, 18, 0), now), false);
+  assert.equal(needsDateConfirm(new Date(2026, 10, 21, 18, 0), now), false); // exactly 30 days
+  assert.equal(needsDateConfirm(new Date(2026, 10, 22, 8, 0), now), true); // 31 days
+  assert.equal(needsDateConfirm(new Date(2026, 11, 22, 1, 58), now), true); // the 22 December mistake
+});
+
+test('dateConfirmQuestion: asks with the full date', () => {
+  assert.equal(dateConfirmQuestion(new Date(2026, 11, 22, 18, 0)), 'התכוונת ליום שלישי, 22 בדצמבר?');
 });
