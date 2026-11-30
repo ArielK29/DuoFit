@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
+import { View, Text, Pressable, StyleSheet, Platform, Alert } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar, Clock, MapPin } from 'lucide-react-native';
 import { Card } from '@components/Card';
@@ -9,7 +9,7 @@ import { PLACES } from '@constants/places';
 import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
 import { createSubmitGuard } from '@lib/loadState';
-import { scheduleHint } from '@lib/scheduleHint';
+import { dateConfirmQuestion, fullHebrewDate, needsDateConfirm, scheduleHint } from '@lib/scheduleHint';
 import { checkText } from '@lib/contentFilter';
 import { customPlace, filterPlaces, MAX_PLACE_LENGTH, privatePlaceProblem } from '@lib/placeSearch';
 
@@ -61,6 +61,26 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
   const confirmOnce = useRef(createSubmitGuard()).current;
   const [activePicker, setActivePicker] = useState<'date' | 'time' | null>(null);
 
+  // A date more than 30 days ahead is confirmed first: the month is easy to miss in the picker (QA run 2, flow 13).
+  const submit = () => {
+    if (!location) return;
+    const send = () => confirmOnce(() => onConfirm(scheduledAt, location));
+    if (!needsDateConfirm(scheduledAt, new Date())) {
+      send();
+      return;
+    }
+    const title = dateConfirmQuestion(scheduledAt);
+    const message = 'האימון רחוק יותר מחודש. בדוק שבחרת את החודש הנכון.';
+    if (Platform.OS === 'web') {
+      if (typeof window !== 'undefined' && window.confirm(`${title}\n\n${message}`)) send();
+      return;
+    }
+    Alert.alert(title, message, [
+      { text: 'שנה תאריך', style: 'cancel' },
+      { text: 'כן, שלח', onPress: send },
+    ]);
+  };
+
   const handlePickerChange = (event: { type: string }, selected?: Date) => {
     const mode = activePicker;
     setActivePicker(null);
@@ -86,6 +106,9 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
             </Text>
           </Pressable>
         </View>
+        <Text style={styles.fullDate} accessibilityLiveRegion="polite">
+          {fullHebrewDate(scheduledAt)}
+        </Text>
         <Text style={[styles.hint, hint.warn && styles.hintWarn]} accessibilityLiveRegion="polite">
           {hint.text}
         </Text>
@@ -161,7 +184,7 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
           variant="primary"
           size="lg"
           disabled={!location || (isOwnPlace && !publicConfirmed)}
-          onPress={() => location && confirmOnce(() => onConfirm(scheduledAt, location))}
+          onPress={submit}
         />
       </View>
     </>
@@ -187,6 +210,15 @@ const styles = StyleSheet.create({
     lineHeight: 19,
     fontFamily: theme.typography.label.fontFamily,
     color: theme.colors.textSecondary,
+    ...visualRightText,
+    marginTop: theme.spacing.sm,
+  },
+  fullDate: {
+    width: '100%',
+    fontSize: 15,
+    lineHeight: 22,
+    fontFamily: theme.typography.bodySmallBold.fontFamily,
+    color: theme.colors.text,
     ...visualRightText,
     marginTop: theme.spacing.sm,
   },
