@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, ScrollView, Keyboard, KeyboardAvoidingView, StyleSheet } from 'react-native';
+import { View, Text, ScrollView, Keyboard, KeyboardAvoidingView, Platform, StyleSheet } from 'react-native';
 import { Logo } from '@components/Logo';
+import { authLogoWidth, keyboardEventsFor } from '@lib/authKeyboard';
 import { useLayout } from '@lib/useLayout';
 import { theme } from '@styles/theme';
 
@@ -13,8 +14,9 @@ interface AuthLayoutProps {
 function useKeyboardOpen(): boolean {
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    const show = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
-    const hide = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+    const events = keyboardEventsFor(Platform.OS);
+    const show = Keyboard.addListener(events.show, () => setOpen(true));
+    const hide = Keyboard.addListener(events.hide, () => setOpen(false));
     return () => {
       show.remove();
       hide.remove();
@@ -29,13 +31,15 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({ subtitle, description, c
   const { isSmall } = useLayout();
   // With the keyboard open there is room for the form only: shrink the logo and drop the description, otherwise the password field and the
   // button end up under the keyboard (seen on a Samsung with edge-to-edge, where the window does not resize).
+  // On iPhone the logo was pushed up and cut (QA run 2, flow 4): it now changes with the keyboard animation, and hides on a small phone.
   const keyboardOpen = useKeyboardOpen();
+  const logoWidth = authLogoWidth(keyboardOpen, isSmall);
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior="padding">
       <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
         <View style={[styles.header, keyboardOpen && styles.headerCompact]}>
-          <Logo width={keyboardOpen ? 110 : isSmall ? 220 : 280} />
+          {logoWidth !== null && <Logo width={logoWidth} />}
           <Text style={styles.subtitle}>{subtitle}</Text>
           {description && !keyboardOpen && <Text style={styles.description}>{description}</Text>}
         </View>
