@@ -1,0 +1,55 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { groupPlaces, parsePlaceRows, validatePlaceRequest, type PublicPlace } from './publicPlaces.ts';
+
+const places: PublicPlace[] = [
+  { id: 'a', name: 'פארק הירקון', kind: 'park', areaId: 1 },
+  { id: 'b', name: 'חוף גורדון', kind: 'beach', areaId: 1 },
+  { id: 'c', name: 'פארק רעננה', kind: 'park', areaId: 2 },
+  { id: 'd', name: 'מגרש כדורסל', kind: 'court', areaId: 3 },
+];
+
+test('groupPlaces: places in my area come first, the others are listed separately', () => {
+  const groups = groupPlaces(places, '', 2);
+  assert.deepEqual(groups.inArea.map((p) => p.id), ['c']);
+  assert.deepEqual(groups.elsewhere.map((p) => p.id), ['a', 'b', 'd']);
+});
+
+test('groupPlaces: without an area everything is "elsewhere"; a search filters by name in both groups', () => {
+  assert.deepEqual(groupPlaces(places, '', null).inArea, []);
+  assert.equal(groupPlaces(places, '', null).elsewhere.length, 4);
+  const found = groupPlaces(places, 'פארק', 1);
+  assert.deepEqual(found.inArea.map((p) => p.id), ['a']);
+  assert.deepEqual(found.elsewhere.map((p) => p.id), ['c']);
+  assert.deepEqual(groupPlaces(places, 'zzz', 1), { inArea: [], elsewhere: [] });
+});
+
+test('groupPlaces: search ignores spaces around the text and letter case', () => {
+  const list: PublicPlace[] = [{ id: 'x', name: 'CrossFit Florentin', kind: 'studio', areaId: 1 }];
+  assert.equal(groupPlaces(list, '  crossfit ', 1).inArea.length, 1);
+});
+
+test('parsePlaceRows: keeps only well-formed rows from the server', () => {
+  const rows = [
+    { id: 'p1', name: 'פארק', kind: 'park', area_id: 5 },
+    { id: 7, name: 'x', kind: 'park', area_id: 5 },
+    { id: 'p2', name: '', kind: 'park', area_id: 5 },
+    { id: 'p3', name: 'חוף', kind: 'weird', area_id: 5 },
+    null,
+  ];
+  assert.deepEqual(parsePlaceRows(rows), [
+    { id: 'p1', name: 'פארק', kind: 'park', areaId: 5 },
+    { id: 'p3', name: 'חוף', kind: 'other', areaId: 5 },
+  ]);
+  assert.deepEqual(parsePlaceRows(undefined), []);
+});
+
+test('validatePlaceRequest: a name of 2 to 100 characters, no street address, and a city is chosen', () => {
+  assert.equal(validatePlaceRequest('פארק הדרים', 4), null);
+  assert.notEqual(validatePlaceRequest('', 4), null);
+  assert.notEqual(validatePlaceRequest('א', 4), null);
+  assert.notEqual(validatePlaceRequest('א'.repeat(101), 4), null);
+  assert.notEqual(validatePlaceRequest('פארק הדרים', null), null);
+  assert.notEqual(validatePlaceRequest('רחוב הרצל 5', 4), null);
+  assert.notEqual(validatePlaceRequest('אצלי בבית', 4), null);
+});
