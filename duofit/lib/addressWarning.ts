@@ -1,16 +1,17 @@
 // Safety: members meet only in public places. The server cannot read chat messages, so the app warns when a message looks like
 // a street address or an invitation to somebody's home. This is a soft warning (the terms say it cannot be fully blocked);
-// the member can still send, and every message can be reported.
+// the member can still send, and every message can be reported. It is kept narrow on purpose: a warning that fires on normal
+// scheduling talk ("אצלי זה מצוין", "קומה 2 של המכון") teaches members to ignore it.
 
 // Street words: a number within the next two words makes it an address ("רחוב הרצל 5", "Herzl Street 12").
 // ("דרך" is left out on purpose: "בדרך, תגיע בעוד 5 דקות" is normal chat.) A one-letter prefix such as "בשדרות" is allowed.
 const STREET_HEBREW = /(^|[\s,.(])[בהלמוש]?(רחוב|רח'|רח׳|שדרות|שד'|שד׳|סמטת|סמטה|כיכר|שכונת)(?=$|[\s,.)])/;
 const STREET_ENGLISH = /\b(street|st\.|avenue|ave\.?|road|rd\.?|boulevard|blvd)\b/i;
-// A flat, a floor or an entrance followed by a number.
-const UNIT_HEBREW = /(דירה|דירת|קומה|כניסה|בניין|בית)\s*[א-ת׳']?\s*\d{1,3}/;
-const UNIT_ENGLISH = /\b(apartment|apt\.?|flat|floor|entrance|building|bldg\.?)\s*#?\s*\d{1,3}\b/i;
-// "Come to my place", "at my home", "אליי הביתה", "אצלי".
-const HOME_HEBREW = /(אליי|אלי|אליך|אלייך|אצלי|אצלך|אצלנו)\s*(הביתה|בבית|לבית)|הביתה|(^|[\s,.])אצלי($|[\s,.?!])|(^|[\s,.])אצלך($|[\s,.?!])|בבית שלי|בבית שלך|לבית שלי|לבית שלך/;
+// A flat or a building followed by a number. (Floors and entrances alone are normal: "בקומה 2 של המכון", "בכניסה 2 של הפארק".)
+const UNIT_HEBREW = /(דירה|דירת|בניין)\s*[א-ת׳']?\s*\d{1,3}/;
+const UNIT_ENGLISH = /\b(apartment|apt\.?|flat)\s*#?\s*\d{1,3}\b/i;
+// Clear invitations to a home: "come to my place / to my home", "in my flat". A bare "אצלי" or "הביתה" is NOT flagged.
+const HOME_HEBREW = /(אליי|אלי|אליך|אלייך|אלינו)\s+(הביתה|לבית|לדירה|בבית)|(בבית|לבית|בדירה|לדירה)\s+שלי|(בבית|לבית|בדירה|לדירה)\s+שלך/;
 const HOME_ENGLISH = /\b(my (place|home|house|apartment|flat)|your (place|home|house)|come over)\b/i;
 
 function hasNumberNear(text: string, match: RegExpMatchArray): boolean {

@@ -62,12 +62,16 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
   const areas = usePublicPlaces((state) => state.areas);
   const placesStatus = usePublicPlaces((state) => state.status);
   const loadPlaces = usePublicPlaces((state) => state.load);
+  // Read the server list every time the form opens: a place may have been added or switched off since the last read.
   useEffect(() => {
-    loadPlaces();
+    loadPlaces(true);
   }, [loadPlaces]);
   const myAreaId = useAuth((state) => state.user?.areaId ?? null);
 
-  const [place, setPlace] = useState<PublicPlace | null>(null);
+  // The chosen place is kept by id and looked up in the current list, so a place that was switched off while the form was
+  // open can no longer be confirmed.
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const place = places.find((option) => option.id === placeId) ?? null;
   const [query, setQuery] = useState('');
   const groups = groupPlaces(places, query, myAreaId);
   const noMatch = groups.inArea.length === 0 && groups.elsewhere.length === 0;
@@ -80,12 +84,19 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
   const requestProblem = requestName.trim() ? validatePlaceRequest(requestName, requestArea) : null;
   const canSendRequest = requestStatus !== 'sending' && validatePlaceRequest(requestName, requestArea) === null;
 
+  // A double tap must not send the request twice (state is not updated between two taps in the same moment).
+  const requestInFlight = useRef(false);
   const sendRequest = async () => {
-    if (!canSendRequest) return;
+    if (!canSendRequest || requestInFlight.current) return;
+    requestInFlight.current = true;
     setRequestStatus('sending');
-    const ok = await requestPlace(requestName, requestArea as number);
-    setRequestStatus(ok ? 'sent' : 'error');
-    if (ok) setRequestName('');
+    try {
+      const ok = await requestPlace(requestName, requestArea as number);
+      setRequestStatus(ok ? 'sent' : 'error');
+      if (ok) setRequestName('');
+    } finally {
+      requestInFlight.current = false;
+    }
   };
 
   // A double tap on the confirm button must not send two invitations or schedule two workouts.
@@ -105,7 +116,7 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
       <Pressable
         key={option.id}
         style={[styles.locationPill, selected && styles.locationPillSelected]}
-        onPress={() => setPlace(option)}
+        onPress={() => setPlaceId(option.id)}
         accessibilityRole="button"
         accessibilityState={{ selected }}
         accessibilityLabel={`${option.name}, ${PLACE_KIND_LABEL[option.kind]}`}
@@ -150,6 +161,7 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
           accessibilityLabel="חיפוש מקום"
         />
 
+        {place ? <Text style={styles.chosenLine}>{`המקום שנבחר: ${place.name}`}</Text> : null}
         {placesStatus === 'loading' || placesStatus === 'idle' ? <Text style={styles.hint}>טוענים את המקומות...</Text> : null}
         {placesStatus === 'failed' ? (
           <View>
@@ -287,6 +299,14 @@ const styles = StyleSheet.create({
   },
   hintWarn: {
     color: theme.colors.warning,
+  },
+  chosenLine: {
+    width: '100%',
+    fontSize: 14,
+    fontFamily: theme.typography.bodySmallBold.fontFamily,
+    color: theme.colors.cyan,
+    ...visualRightText,
+    marginTop: theme.spacing.sm,
   },
   dateTimeRow: {
     flexDirection: 'row',

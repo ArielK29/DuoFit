@@ -1,7 +1,7 @@
 // Public meeting places: the list a member picks from (the server accepts only a place from this list, see
 // supabase/migrations/20261124_public_places_areas.sql). Pure helpers, no React and no network.
 import { looksLikeAddress } from './addressWarning.ts';
-import { privatePlaceProblem, MAX_PLACE_LENGTH } from './placeSearch.ts';
+import { MAX_PLACE_LENGTH } from './placeSearch.ts';
 
 export type PlaceKind = 'park' | 'beach' | 'court' | 'gym' | 'studio' | 'track' | 'other';
 
@@ -74,6 +74,6 @@ export function validatePlaceRequest(name: string, areaId: number | null): strin
   if (text.length < PLACE_REQUEST_MIN) return 'כתוב את שם המקום';
   if (text.length > MAX_PLACE_LENGTH) return 'שם המקום ארוך מדי';
   if (areaId === null) return 'בחר את העיר של המקום';
-  if (looksLikeAddress(text) || privatePlaceProblem(text) !== null) return 'אפשר להציע רק מקום ציבורי (פארק, חוף, מגרש, חדר כושר), לא כתובת ולא בית';
+  if (looksLikeAddress(text)) return 'אפשר להציע רק מקום ציבורי (פארק, חוף, מגרש, חדר כושר), לא כתובת ולא בית';
   return null;
 }

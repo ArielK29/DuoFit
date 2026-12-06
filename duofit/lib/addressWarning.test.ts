@@ -10,16 +10,16 @@ test('looksLikeAddress: a street with a number is flagged (Hebrew and English)',
   assert.equal(looksLikeAddress('Herzl Street 12'), true);
 });
 
-test('looksLikeAddress: flat, floor and entrance with a number are flagged', () => {
+test('looksLikeAddress: a flat or a building with a number is flagged', () => {
   assert.equal(looksLikeAddress('דירה 4 קומה 2'), true);
-  assert.equal(looksLikeAddress('כניסה ב׳ קומה 3'), true);
+  assert.equal(looksLikeAddress('בניין 5 דירה 3'), true);
   assert.equal(looksLikeAddress('apartment 5, floor 2'), true);
 });
 
-test('looksLikeAddress: inviting someone home is flagged', () => {
+test('looksLikeAddress: inviting someone to a home is flagged', () => {
   assert.equal(looksLikeAddress('בוא אליי הביתה'), true);
-  assert.equal(looksLikeAddress('נפגש אצלי'), true);
   assert.equal(looksLikeAddress('אפשר להגיע אליך הביתה?'), true);
+  assert.equal(looksLikeAddress('נפגש בבית שלי'), true);
   assert.equal(looksLikeAddress('come to my place'), true);
 });
 
@@ -30,4 +30,14 @@ test('looksLikeAddress: normal training chat is not flagged', () => {
   assert.equal(looksLikeAddress('פארק הירקון ב-18:00'), false);
   assert.equal(looksLikeAddress('אני עושה 3 סטים של 12'), false);
   assert.equal(looksLikeAddress(''), false);
+});
+
+test('looksLikeAddress: everyday scheduling words that only look like a home or a floor are not flagged', () => {
+  assert.equal(looksLikeAddress('מתאים לך ב-18:00? אצלי זה מצוין'), false);
+  assert.equal(looksLikeAddress('אצלך מתאים?'), false);
+  assert.equal(looksLikeAddress('אני חוזר הביתה אחרי האימון'), false);
+  assert.equal(looksLikeAddress('נפגש בכניסה 2 של הפארק'), false);
+  assert.equal(looksLikeAddress('אימון בקומה 2 של המכון'), false);
+  assert.equal(looksLikeAddress('אני בבית 20 דקות'), false);
+  assert.equal(looksLikeAddress('בדרך, תגיע בעוד 5 דקות'), false);
 });

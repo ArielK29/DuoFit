@@ -14,6 +14,7 @@ interface PublicPlacesState {
   places: PublicPlace[];
   areas: Area[];
   status: Status;
+  // force = read the server again (a place may have been added or switched off since the last read).
   load: (force?: boolean) => Promise<void>;
 }
 
@@ -29,13 +30,20 @@ export const usePublicPlaces = create<PublicPlacesState>()((set, get) => ({
       set({ places: DEMO_PLACES, areas: [], status: 'ready' });
       return;
     }
-    set({ status: 'loading' });
-    const [places, areas] = await Promise.all([fetchPublicPlaces(), fetchAreas()]);
-    // Without the places list nobody can pick a place, so it is a failure; a missing area list only hides the area filters.
-    if (!places) {
-      set({ status: 'failed' });
-      return;
+    // A refresh of a list that is already on screen keeps showing it; only a first read shows "loading".
+    if (status !== 'ready') set({ status: 'loading' });
+    try {
+      const [places, areas] = await Promise.all([fetchPublicPlaces(), fetchAreas()]);
+      // No list means nobody can pick a place, so it is a failure (with a retry button). An EMPTY list is treated the same:
+      // the server always has places, and an empty answer usually means the session was not attached yet. A missing area list
+      // only hides the city filters.
+      if (!places || places.length === 0) {
+        if (get().status !== 'ready') set({ status: 'failed' });
+        return;
+      }
+      set({ places, areas: areas ?? get().areas, status: 'ready' });
+    } catch {
+      if (get().status !== 'ready') set({ status: 'failed' });
     }
-    set({ places, areas: areas ?? [], status: 'ready' });
   },
 }));

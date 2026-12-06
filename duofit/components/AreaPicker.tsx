@@ -19,13 +19,16 @@ interface AreaPickerProps {
 // The member picks the CITY they train in from a fixed list (city level only: no GPS and no street is ever stored).
 export const AreaPicker: React.FC<AreaPickerProps> = ({ areas, value, onChange, hint }) => {
   const [query, setQuery] = useState('');
-  const visible = useMemo(() => {
+  const { visible, hiddenCount } = useMemo(() => {
     const needle = query.trim();
     const matching = needle ? areas.filter((area) => area.name.includes(needle)) : areas;
     const list = matching.slice(0, MAX_VISIBLE);
     // The chosen city stays visible even when the search hides it.
     const chosen = areas.find((area) => area.id === value);
-    return chosen && !list.some((area) => area.id === chosen.id) ? [chosen, ...list] : list;
+    return {
+      visible: chosen && !list.some((area) => area.id === chosen.id) ? [chosen, ...list] : list,
+      hiddenCount: Math.max(0, matching.length - MAX_VISIBLE),
+    };
   }, [areas, query, value]);
 
   if (areas.length === 0) return null;
@@ -52,6 +55,7 @@ export const AreaPicker: React.FC<AreaPickerProps> = ({ areas, value, onChange, 
           );
         })}
       </View>
+      {hiddenCount > 0 ? <Text style={styles.hint}>{`יש עוד ${hiddenCount} ערים. הקלד שם עיר כדי למצוא אותה.`}</Text> : null}
       {visible.length === 0 ? <Text style={styles.hint}>לא נמצאה עיר כזו ברשימה</Text> : null}
     </View>
   );

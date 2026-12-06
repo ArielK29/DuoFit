@@ -51,5 +51,7 @@ test('validatePlaceRequest: a name of 2 to 100 characters, no street address, an
   assert.notEqual(validatePlaceRequest('א'.repeat(101), 4), null);
   assert.notEqual(validatePlaceRequest('פארק הדרים', null), null);
   assert.notEqual(validatePlaceRequest('רחוב הרצל 5', 4), null);
-  assert.notEqual(validatePlaceRequest('אצלי בבית', 4), null);
+  assert.notEqual(validatePlaceRequest('בוא אליי הביתה', 4), null);
+  // A reviewer decides on every request, so a real public place with a word like "בית" in its name is not refused by the app.
+  assert.equal(validatePlaceRequest('מגרש בית הספר הדרים', 4), null);
 });
