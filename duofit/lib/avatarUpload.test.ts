@@ -44,3 +44,8 @@ test('profileUpdateRow: profile fields are trimmed and mapped, an empty bio is c
     favorite_activities: ['run'],
   });
 });
+
+test('profileUpdateRow: the city (area_id) can be set and cleared', () => {
+  assert.deepEqual(profileUpdateRow({ areaId: 3 }), { area_id: 3 });
+  assert.deepEqual(profileUpdateRow({ areaId: null }), { area_id: null });
+});

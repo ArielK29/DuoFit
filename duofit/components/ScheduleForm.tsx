@@ -1,20 +1,27 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Platform } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar, Clock, MapPin } from 'lucide-react-native';
 import { Card } from '@components/Card';
 import { Button } from '@components/Button';
 import { Input } from '@components/Input';
-import { PLACES } from '@constants/places';
+import { AreaPicker } from '@components/AreaPicker';
+import { useAuth } from '@hooks/useAuth';
+import { usePublicPlaces } from '@hooks/usePublicPlaces';
 import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
 import { createSubmitGuard } from '@lib/loadState';
 import { scheduleHint } from '@lib/scheduleHint';
-import { checkText } from '@lib/contentFilter';
-import { customPlace, filterPlaces, MAX_PLACE_LENGTH, privatePlaceProblem } from '@lib/placeSearch';
+import { MAX_PLACE_LENGTH } from '@lib/placeSearch';
+import { groupPlaces, validatePlaceRequest, PLACE_KIND_LABEL, type PublicPlace } from '@lib/publicPlaces';
+import { requestPlace } from '@lib/remotePlaces';
+import { DEMO_DATA } from '@lib/demo';
 
-// The same venues as the Matches > Places map.
-const LOCATIONS = PLACES.map((place) => place.name);
+// Members meet only in public places: the place is always one row of the approved list (the server enforces the same rule).
+export interface ChosenPlace {
+  id: string;
+  name: string;
+}
 
 function defaultScheduledAt(): Date {
   const date = new Date();
@@ -37,26 +44,61 @@ function mergeTimePart(base: Date, timePart: Date): Date {
 
 interface ScheduleFormProps {
   confirmLabel: string;
-  onConfirm: (scheduledAt: Date, location: string) => void;
+  onConfirm: (scheduledAt: Date, place: ChosenPlace) => void;
 }
 
-// Shared date/time/location picker used by both direct scheduling
+type RequestStatus = 'idle' | 'sending' | 'sent' | 'error';
+
+// Shared date/time/place picker used by both direct scheduling
 // (ScheduleWorkoutScreen) and chat workout invites (InviteToWorkoutScreen).
 export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConfirm }) => {
   const [scheduledAt, setScheduledAt] = useState(defaultScheduledAt);
   const hint = scheduleHint(scheduledAt, new Date());
   // The server accepts workouts from now until 90 days ahead.
   const [pickerBounds] = useState(() => ({ min: new Date(), max: new Date(Date.now() + 89 * 24 * 3600 * 1000) }));
-  const [location, setLocation] = useState<string | null>(null);
-  const isOwnPlace = location !== null && !LOCATIONS.includes(location);
-  // Search the known venues, or type any other place.
+
+  // The approved public places (a server list; the five built-in venues in demo builds).
+  const places = usePublicPlaces((state) => state.places);
+  const areas = usePublicPlaces((state) => state.areas);
+  const placesStatus = usePublicPlaces((state) => state.status);
+  const loadPlaces = usePublicPlaces((state) => state.load);
+  // Read the server list every time the form opens: a place may have been added or switched off since the last read.
+  useEffect(() => {
+    loadPlaces(true);
+  }, [loadPlaces]);
+  const myAreaId = useAuth((state) => state.user?.areaId ?? null);
+
+  // The chosen place is kept by id and looked up in the current list, so a place that was switched off while the form was
+  // open can no longer be confirmed.
+  const [placeId, setPlaceId] = useState<string | null>(null);
+  const place = places.find((option) => option.id === placeId) ?? null;
   const [query, setQuery] = useState('');
-  const visibleLocations = filterPlaces(LOCATIONS, query);
-  const own = customPlace(query, LOCATIONS);
-  // A place the member typed must be a public place: words that point to a home are refused, and the member confirms it.
-  const [publicConfirmed, setPublicConfirmed] = useState(false);
-  const ownPrivate = own !== null ? privatePlaceProblem(own) : null;
-  const ownBlocked = own !== null && (!checkText(own).ok || ownPrivate !== null);
+  const groups = groupPlaces(places, query, myAreaId);
+  const noMatch = groups.inArea.length === 0 && groups.elsewhere.length === 0;
+
+  // A place that is missing from the list is sent to a reviewer; it never becomes selectable by itself.
+  const [requesting, setRequesting] = useState(false);
+  const [requestName, setRequestName] = useState('');
+  const [requestArea, setRequestArea] = useState<number | null>(myAreaId);
+  const [requestStatus, setRequestStatus] = useState<RequestStatus>('idle');
+  const requestProblem = requestName.trim() ? validatePlaceRequest(requestName, requestArea) : null;
+  const canSendRequest = requestStatus !== 'sending' && validatePlaceRequest(requestName, requestArea) === null;
+
+  // A double tap must not send the request twice (state is not updated between two taps in the same moment).
+  const requestInFlight = useRef(false);
+  const sendRequest = async () => {
+    if (!canSendRequest || requestInFlight.current) return;
+    requestInFlight.current = true;
+    setRequestStatus('sending');
+    try {
+      const ok = await requestPlace(requestName, requestArea as number);
+      setRequestStatus(ok ? 'sent' : 'error');
+      if (ok) setRequestName('');
+    } finally {
+      requestInFlight.current = false;
+    }
+  };
+
   // A double tap on the confirm button must not send two invitations or schedule two workouts.
   const confirmOnce = useRef(createSubmitGuard()).current;
   const [activePicker, setActivePicker] = useState<'date' | 'time' | null>(null);
@@ -66,6 +108,23 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
     setActivePicker(null);
     if (event.type !== 'set' || !selected || !mode) return;
     setScheduledAt((prev) => (mode === 'date' ? mergeDatePart(prev, selected) : mergeTimePart(prev, selected)));
+  };
+
+  const renderPlace = (option: PublicPlace) => {
+    const selected = place?.id === option.id;
+    return (
+      <Pressable
+        key={option.id}
+        style={[styles.locationPill, selected && styles.locationPillSelected]}
+        onPress={() => setPlaceId(option.id)}
+        accessibilityRole="button"
+        accessibilityState={{ selected }}
+        accessibilityLabel={`${option.name}, ${PLACE_KIND_LABEL[option.kind]}`}
+      >
+        <MapPin color={selected ? theme.colors.black : theme.colors.textSecondary} size={14} strokeWidth={2} />
+        <Text style={[styles.locationText, selected && styles.locationTextSelected]}>{option.name}</Text>
+      </Pressable>
+    );
   };
 
   return (
@@ -93,56 +152,86 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
 
       <Card style={styles.section}>
         <Text style={styles.sectionLabel}>איפה</Text>
+        <Text style={styles.safetyNote}>מטעמי בטיחות נפגשים רק במקומות ציבוריים מהרשימה (פארק, חוף, מגרש או חדר כושר).</Text>
         <Input
           value={query}
           onChangeText={setQuery}
-          placeholder="חפש מקום או הקלד כל מקום אחר"
+          placeholder="חפש מקום ציבורי"
           maxLength={MAX_PLACE_LENGTH}
           accessibilityLabel="חיפוש מקום"
         />
-        <View style={styles.locationsWrap}>
-          {own && (
-            <Pressable
-              style={[styles.locationPill, location === own && styles.locationPillSelected]}
-              onPress={() => !ownBlocked && setLocation(own)}
-              disabled={ownBlocked}
-              accessibilityRole="button"
-              accessibilityLabel={`השתמש במקום ${own}`}
-            >
-              <MapPin color={location === own ? theme.colors.black : theme.colors.cyan} size={14} strokeWidth={2} />
-              <Text style={[styles.locationText, location === own && styles.locationTextSelected]}>{`מקום אחר: ${own}`}</Text>
-            </Pressable>
-          )}
-          {ownBlocked && <Text style={styles.hintWarn}>{ownPrivate ?? 'המקום כולל ביטוי שאינו מותר. שנה את הניסוח'}</Text>}
-          {visibleLocations.length === 0 && !own && <Text style={styles.hint}>אין מקום כזה ברשימה. הקלד את שם המקום ואפשר לבחור בו.</Text>}
-          {visibleLocations.map((option) => (
-            <Pressable
-              key={option}
-              style={[styles.locationPill, location === option && styles.locationPillSelected]}
-              onPress={() => setLocation(option)}
-            >
-              <MapPin
-                color={location === option ? theme.colors.black : theme.colors.textSecondary}
-                size={14}
-                strokeWidth={2}
-              />
-              <Text style={[styles.locationText, location === option && styles.locationTextSelected]}>{option}</Text>
-            </Pressable>
-          ))}
-        </View>
+
+        {place ? <Text style={styles.chosenLine}>{`המקום שנבחר: ${place.name}`}</Text> : null}
+        {placesStatus === 'loading' || placesStatus === 'idle' ? <Text style={styles.hint}>טוענים את המקומות...</Text> : null}
+        {placesStatus === 'failed' ? (
+          <View>
+            <Text style={[styles.hint, styles.hintWarn]}>לא הצלחנו לטעון את רשימת המקומות. בדוק את החיבור ונסה שוב.</Text>
+            <Button label="נסה שוב" variant="secondary" size="lg" onPress={() => loadPlaces(true)} />
+          </View>
+        ) : null}
+
+        {placesStatus === 'ready' ? (
+          <>
+            {groups.inArea.length > 0 ? (
+              <>
+                <Text style={styles.groupLabel}>באזור שלי</Text>
+                <View style={styles.locationsWrap}>{groups.inArea.map(renderPlace)}</View>
+              </>
+            ) : null}
+            {groups.elsewhere.length > 0 ? (
+              <>
+                <Text style={styles.groupLabel}>{groups.inArea.length > 0 || myAreaId !== null ? 'אזורים אחרים' : 'מקומות ציבוריים'}</Text>
+                <View style={styles.locationsWrap}>{groups.elsewhere.map(renderPlace)}</View>
+              </>
+            ) : null}
+            {noMatch ? <Text style={styles.hint}>אין מקום כזה ברשימה.</Text> : null}
+            {!DEMO_DATA ? (
+              <Pressable
+                style={styles.requestLink}
+                onPress={() => setRequesting((open) => !open)}
+                accessibilityRole="button"
+                accessibilityLabel="בקש להוסיף מקום"
+              >
+                <Text style={styles.requestLinkText}>{requesting ? 'סגור' : 'המקום שלי לא ברשימה? בקש להוסיף מקום'}</Text>
+              </Pressable>
+            ) : null}
+          </>
+        ) : null}
       </Card>
 
-      {isOwnPlace && (
-        <Pressable
-          style={styles.publicConfirm}
-          onPress={() => setPublicConfirmed(!publicConfirmed)}
-          accessibilityRole="checkbox"
-          aria-checked={publicConfirmed}
-        >
-          <View style={[styles.checkbox, publicConfirmed && styles.checkboxOn]} />
-          <Text style={styles.publicConfirmText}>אני מאשר: זה מקום ציבורי ופתוח לכולם (פארק, חוף, מגרש או חדר כושר), לא בית או מקום פרטי</Text>
-        </Pressable>
-      )}
+      {requesting && !DEMO_DATA ? (
+        <Card style={styles.section}>
+          <Text style={styles.sectionLabel}>בקשה להוספת מקום</Text>
+          <Text style={styles.safetyNote}>
+            אפשר להציע רק מקום ציבורי ופתוח לכולם. אנחנו בודקים כל הצעה לפני שהיא מופיעה ברשימה, ולכן ההזמנה תישלח אחרי שתבחר מקום מהרשימה.
+          </Text>
+          <Input
+            value={requestName}
+            onChangeText={(text) => {
+              setRequestName(text);
+              if (requestStatus !== 'sending') setRequestStatus('idle');
+            }}
+            placeholder="שם המקום (למשל: פארק הדרים)"
+            maxLength={MAX_PLACE_LENGTH}
+            accessibilityLabel="שם המקום המוצע"
+          />
+          <Text style={styles.groupLabel}>באיזו עיר?</Text>
+          <AreaPicker areas={areas} value={requestArea} onChange={setRequestArea} />
+          {requestProblem ? <Text style={[styles.hint, styles.hintWarn]}>{requestProblem}</Text> : null}
+          {requestStatus === 'sent' ? <Text style={styles.hint}>תודה! ההצעה נשלחה ונבדוק אותה.</Text> : null}
+          {requestStatus === 'error' ? <Text style={[styles.hint, styles.hintWarn]}>לא הצלחנו לשלוח. נסה שוב בעוד רגע.</Text> : null}
+          <View style={styles.requestButton}>
+            <Button
+              label="שלח הצעה"
+              variant="secondary"
+              size="lg"
+              disabled={!canSendRequest}
+              loading={requestStatus === 'sending'}
+              onPress={sendRequest}
+            />
+          </View>
+        </Card>
+      ) : null}
 
       {activePicker && (
         <DateTimePicker
@@ -160,8 +249,8 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
           label={confirmLabel}
           variant="primary"
           size="lg"
-          disabled={!location || (isOwnPlace && !publicConfirmed)}
-          onPress={() => location && confirmOnce(() => onConfirm(scheduledAt, location))}
+          disabled={!place}
+          onPress={() => place && confirmOnce(() => onConfirm(scheduledAt, { id: place.id, name: place.name }))}
         />
       </View>
     </>
@@ -181,6 +270,24 @@ const styles = StyleSheet.create({
     ...visualRightText,
     marginBottom: theme.spacing.md,
   },
+  groupLabel: {
+    width: '100%',
+    fontSize: 13,
+    fontFamily: theme.typography.label.fontFamily,
+    color: theme.colors.textSecondary,
+    ...visualRightText,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.sm,
+  },
+  safetyNote: {
+    width: '100%',
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: theme.typography.bodySmall.fontFamily,
+    color: theme.colors.text,
+    ...visualRightText,
+    marginBottom: theme.spacing.md,
+  },
   hint: {
     width: '100%',
     fontSize: 13,
@@ -192,6 +299,14 @@ const styles = StyleSheet.create({
   },
   hintWarn: {
     color: theme.colors.warning,
+  },
+  chosenLine: {
+    width: '100%',
+    fontSize: 14,
+    fontFamily: theme.typography.bodySmallBold.fontFamily,
+    color: theme.colors.cyan,
+    ...visualRightText,
+    marginTop: theme.spacing.sm,
   },
   dateTimeRow: {
     flexDirection: 'row',
@@ -212,31 +327,20 @@ const styles = StyleSheet.create({
     fontFamily: theme.typography.bodySmallBold.fontFamily,
     color: theme.colors.text,
   },
-  publicConfirm: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.md,
+  requestLink: {
     minHeight: 48,
-    marginBottom: theme.spacing.md,
+    justifyContent: 'center',
+    marginTop: theme.spacing.sm,
   },
-  checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: theme.colors.textSecondary,
-  },
-  checkboxOn: {
-    backgroundColor: theme.colors.cyan,
-    borderColor: theme.colors.cyan,
-  },
-  publicConfirmText: {
-    flex: 1,
+  requestLinkText: {
+    width: '100%',
     fontSize: 14,
-    lineHeight: 20,
-    color: theme.colors.text,
-    fontFamily: theme.typography.bodySmall.fontFamily,
+    fontFamily: theme.typography.label.fontFamily,
+    color: theme.colors.cyan,
     ...visualRightText,
+  },
+  requestButton: {
+    marginTop: theme.spacing.md,
   },
   locationsWrap: {
     flexDirection: 'row',

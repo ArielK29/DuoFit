@@ -28,6 +28,7 @@ export interface ProfileFields {
   gender?: string;
   fitnessLevel?: string;
   favoriteActivities?: string[];
+  areaId?: number | null;
 }
 
 // The `profiles` columns to update: only what changed, so a photo change alone touches only avatar_url.
@@ -38,6 +39,7 @@ export function profileUpdateRow(update: ProfileFields, avatarUrl?: string): Rec
     ...(update.gender !== undefined && { gender: update.gender }),
     ...(update.fitnessLevel !== undefined && { fitness_level: update.fitnessLevel }),
     ...(update.favoriteActivities !== undefined && { favorite_activities: update.favoriteActivities }),
+      ...(update.areaId !== undefined && { area_id: update.areaId }),
     ...(avatarUrl !== undefined && { avatar_url: avatarUrl }),
   };
 }

@@ -4,7 +4,7 @@ import { useLocation, Coordinates } from '@hooks/useLocation';
 import { DEMO_DATA } from '@lib/demo';
 import { distanceKm } from '@lib/distance';
 import { listState } from '@lib/loadState';
-import { computeMatchPercent, filterPartners } from '@lib/matching';
+import { computeMatchPercent, filterPartners, sortAreaFirst } from '@lib/matching';
 import { PROFILE_ACTIVITIES } from '@lib/onboarding';
 import { usePartnerStore } from '@hooks/usePartnerStore';
 
@@ -18,6 +18,8 @@ export interface Partner {
   fitnessLevel: FitnessLevel;
   activities: string[];
   avatar?: string;
+  // The city the member chose (city level only; never a distance or a pin).
+  areaId?: number;
   // Real members only have the fields above. Everything below exists only for the
   // invented demo partners (age, location, rating, verification, availability);
   // the screens hide what is missing instead of making it up.
@@ -178,6 +180,8 @@ export interface PartnerFilters {
   activities: string[];
   // Empty means every level.
   levels: FitnessLevel[];
+  // Only members of this city ("באזור שלי"); null or missing means every city.
+  areaId?: number | null;
 }
 
 export const MIN_AGE = 21;
@@ -191,6 +195,7 @@ export const DEFAULT_FILTERS: PartnerFilters = {
   radiusKm: MAX_RADIUS_KM,
   activities: [],
   levels: [],
+  areaId: null,
 };
 
 export const ACTIVITY_OPTIONS = PROFILE_ACTIVITIES;
@@ -268,18 +273,23 @@ export function usePartnerMatching(filters: PartnerFilters = DEFAULT_FILTERS): P
   const viewerOrigin =
     coords && distanceKm(coords, TEL_AVIV_CENTER) <= LOCAL_RADIUS_KM ? coords : TEL_AVIV_CENTER;
 
+  const myAreaId = user?.areaId ?? null;
   const allPartners = useMemo(
     () =>
-      sourcePartners
-        .map((partner) => {
-          const distance = partner.coords ? distanceKm(viewerOrigin, partner.coords) : null;
-          return { ...partner, distanceKm: distance, matchPercent: computeMatchPercent(partner, distance, user) };
-        })
-        // Nearest first when the location is known, otherwise best match first.
-        .sort((a, b) =>
-          a.distanceKm !== null && b.distanceKm !== null ? a.distanceKm - b.distanceKm : b.matchPercent - a.matchPercent
-        ),
-    [sourcePartners, viewerOrigin, user]
+      sortAreaFirst(
+        sourcePartners
+          .map((partner) => {
+            const distance = partner.coords ? distanceKm(viewerOrigin, partner.coords) : null;
+            return { ...partner, distanceKm: distance, matchPercent: computeMatchPercent(partner, distance, user) };
+          })
+          // Nearest first when the location is known, otherwise best match first.
+          .sort((a, b) =>
+            a.distanceKm !== null && b.distanceKm !== null ? a.distanceKm - b.distanceKm : b.matchPercent - a.matchPercent
+          ),
+        // Then the members of my own city come first.
+        myAreaId
+      ),
+    [sourcePartners, viewerOrigin, user, myAreaId]
   );
 
   const filtersKey = JSON.stringify(filters);

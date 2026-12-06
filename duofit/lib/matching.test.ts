@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { computeMatchPercent, filterPartners } from './matching.ts';
+import { computeMatchPercent, filterPartners, sortAreaFirst } from './matching.ts';
 
 const partner = (over: Record<string, unknown> = {}) => ({
   id: 'p', name: 'דנה', gender: 'F', bio: '', fitnessLevel: 'Intermediate', activities: ['ריצה'], ...over,
@@ -95,4 +95,17 @@ test('filterPartners: level, none chosen keeps everyone, otherwise only the chos
   assert.deepEqual(ids(filterPartners(list, filters())), ['b', 'i', 'a']);
   assert.deepEqual(ids(filterPartners(list, filters({ levels: ['Advanced'] }))), ['a']);
   assert.deepEqual(ids(filterPartners(list, filters({ levels: ['Beginner', 'Intermediate'] }))), ['b', 'i']);
+});
+
+test('filterPartners: area, no area filter keeps everyone, otherwise only members of that city (members with no city are hidden)', () => {
+  const list = [row('tlv', { areaId: 1 }), row('ra', { areaId: 2 }), row('none')];
+  assert.deepEqual(ids(filterPartners(list, filters())), ['tlv', 'ra', 'none']);
+  assert.deepEqual(ids(filterPartners(list, filters({ areaId: null }))), ['tlv', 'ra', 'none']);
+  assert.deepEqual(ids(filterPartners(list, filters({ areaId: 1 }))), ['tlv']);
+});
+
+test('sortAreaFirst: members of my city come first, the rest keep their order', () => {
+  const list = [row('a', { areaId: 2 }), row('b', { areaId: 1 }), row('c'), row('d', { areaId: 1 })];
+  assert.deepEqual(ids(sortAreaFirst(list, 1)), ['b', 'd', 'a', 'c']);
+  assert.deepEqual(ids(sortAreaFirst(list, null)), ['a', 'b', 'c', 'd']);
 });
