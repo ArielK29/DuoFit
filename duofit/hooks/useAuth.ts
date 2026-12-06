@@ -21,6 +21,8 @@ export interface User {
   gender?: Gender;
   fitnessLevel?: FitnessLevel;
   favoriteActivities: string[];
+  // The city the member trains in (city level only, chosen by the member; never GPS). Optional: older members have none.
+  areaId?: number;
   createdAt: string;
   // Adults-only gate: the member must pass the identity check (birth date 18+ and a live selfie) before using the app.
   verification: VerificationStatus;
@@ -46,6 +48,7 @@ interface ProfileRow {
   gender: Gender | null;
   fitness_level: FitnessLevel | null;
   favorite_activities: string[] | null;
+  area_id?: number | null;
   created_at: string;
 }
 
@@ -65,6 +68,7 @@ function toUser(row: ProfileRow, email: string, info: VerificationInfo): User {
     gender: row.gender ?? undefined,
     fitnessLevel: row.fitness_level ?? undefined,
     favoriteActivities: row.favorite_activities ?? [],
+    areaId: row.area_id ?? undefined,
     createdAt: row.created_at,
     ...info,
   };
@@ -76,6 +80,8 @@ export interface ProfileUpdate {
   gender?: Gender;
   fitnessLevel?: FitnessLevel;
   favoriteActivities?: string[];
+  // The member's city (null clears it).
+  areaId?: number | null;
   // A local file/blob uri picked on this device; uploaded to storage on save.
   localAvatarUri?: string;
 }
@@ -284,6 +290,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
         ...(update.gender !== undefined && { gender: update.gender }),
         ...(update.fitnessLevel !== undefined && { fitness_level: update.fitnessLevel }),
         ...(update.favoriteActivities !== undefined && { favorite_activities: update.favoriteActivities }),
+        ...(update.areaId !== undefined && { area_id: update.areaId }),
         ...(avatarUrl !== undefined && { avatar_url: avatarUrl }),
       };
 

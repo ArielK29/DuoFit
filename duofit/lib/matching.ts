@@ -27,6 +27,16 @@ export function filterPartners<T extends Partner & { distanceKm: number | null }
       (partner.distanceKm === null || partner.distanceKm <= filters.radiusKm) &&
       (filters.activities.length === 0 ||
         partner.activities.some((activity) => filters.activities.includes(activity))) &&
-      (filters.levels.length === 0 || filters.levels.includes(partner.fitnessLevel))
+      (filters.levels.length === 0 || filters.levels.includes(partner.fitnessLevel)) &&
+      // City filter ("באזור שלי"): null or missing means every city. A member who set no city is not in anybody's city.
+      (filters.areaId == null || partner.areaId === filters.areaId)
   );
+}
+
+// Members of my own city first; everybody else keeps the order they had (the sort is stable).
+export function sortAreaFirst<T extends Partner>(partners: T[], myAreaId: number | null): T[] {
+  if (myAreaId === null) return partners;
+  const mine = partners.filter((partner) => partner.areaId === myAreaId);
+  const others = partners.filter((partner) => partner.areaId !== myAreaId);
+  return [...mine, ...others];
 }

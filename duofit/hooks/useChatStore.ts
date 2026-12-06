@@ -32,6 +32,8 @@ import {
 export interface WorkoutInvite {
   activity: string;
   location: string;
+  // The id of the approved public place (public_places). Older invitations have none.
+  placeId?: string;
   scheduledAt: string; // ISO
   status: 'pending' | 'accepted' | 'declined';
 }

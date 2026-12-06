@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, Pressable, I18nManager } from 'react-native';
 import { ArrowLeft } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@components/Button';
 import { Input } from '@components/Input';
+import { AreaPicker } from '@components/AreaPicker';
+import { usePublicPlaces } from '@hooks/usePublicPlaces';
 import { trackEvent } from '@lib/analytics';
 import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
@@ -57,6 +59,13 @@ export const ProfileSetupScreen: React.FC = () => {
   const [customText, setCustomText] = useState('');
   const [fitnessLevel, setFitnessLevel] = useState<FitnessLevel | null>(user?.fitnessLevel ?? null);
   const [bio, setBio] = useState(user?.bio ?? '');
+  // The city the member trains in (optional, city level only). The list comes from the server.
+  const areas = usePublicPlaces((state) => state.areas);
+  const loadPlaces = usePublicPlaces((state) => state.load);
+  useEffect(() => {
+    loadPlaces();
+  }, [loadPlaces]);
+  const [areaId, setAreaId] = useState<number | null>(user?.areaId ?? null);
   const [localError, setError] = useState<string | null>(null);
   const error = localError ?? storeError;
 
@@ -79,7 +88,13 @@ export const ProfileSetupScreen: React.FC = () => {
       setError(verdict.message);
       return;
     }
-    const ok = await saveProfile({ bio, gender: gender ?? undefined, fitnessLevel: fitnessLevel ?? undefined, favoriteActivities: activities });
+    const ok = await saveProfile({
+      bio,
+      gender: gender ?? undefined,
+      fitnessLevel: fitnessLevel ?? undefined,
+      favoriteActivities: activities,
+      ...(areaId !== null && { areaId }),
+    });
     if (ok) {
       trackEvent('profile_completed');
       router.replace('/');
@@ -223,6 +238,17 @@ export const ProfileSetupScreen: React.FC = () => {
               numberOfLines={3}
               disabled={loading}
             />
+            {areas.length > 0 && (
+              <View style={styles.areaSection}>
+                <Text style={styles.areaTitle}>באיזו עיר אתה מתאמן? (אופציונלי)</Text>
+                <AreaPicker
+                  areas={areas}
+                  value={areaId}
+                  onChange={setAreaId}
+                  hint="רק שם העיר יוצג לשותפים. אנחנו לא שומרים מיקום מדויק ולא כתובת."
+                />
+              </View>
+            )}
           </>
         )}
 
@@ -376,6 +402,17 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontFamily: theme.typography.label.fontFamily,
     marginBottom: theme.spacing.md,
+  },
+  areaSection: {
+    marginTop: theme.spacing.lg,
+  },
+  areaTitle: {
+    width: '100%',
+    fontSize: 14,
+    fontFamily: theme.typography.label.fontFamily,
+    color: theme.colors.textSecondary,
+    ...visualRightText,
+    marginBottom: theme.spacing.sm,
   },
   errorText: {
     color: theme.colors.error,
