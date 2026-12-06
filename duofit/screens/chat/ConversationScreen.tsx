@@ -22,6 +22,8 @@ import { groupIdFromKey, isGroupKey } from '@lib/remoteGroups';
 import { theme } from '@styles/theme';
 import { DEMO_DATA } from '@lib/demo';
 import { checkText } from '@lib/contentFilter';
+import { ADDRESS_WARNING_TEXT, looksLikeAddress } from '@lib/addressWarning';
+import { visualRightText } from '@lib/rtl';
 import { notifyFailure } from '@lib/notifyFailure';
 
 // One-tap answers for the things people say most when arranging a workout.
@@ -248,6 +250,12 @@ function ConversationContent() {
             </Pressable>
           ))}
         </ScrollView>
+      )}
+
+      {looksLikeAddress(inputText) && (
+        <View style={styles.addressWarning} accessibilityLiveRegion="polite">
+          <Text style={styles.addressWarningText}>{ADDRESS_WARNING_TEXT}</Text>
+        </View>
       )}
 
       <View style={styles.composer}>
@@ -503,6 +511,22 @@ const styles = StyleSheet.create({
   },
   inviteDeclined: {
     color: theme.colors.textTertiary,
+  },
+  addressWarning: {
+    marginHorizontal: theme.spacing.lg,
+    marginBottom: theme.spacing.sm,
+    padding: theme.spacing.md,
+    borderRadius: theme.borderRadius.lg,
+    borderWidth: 1,
+    borderColor: theme.colors.warning,
+    backgroundColor: theme.colors.surface,
+  },
+  addressWarningText: {
+    fontSize: 13,
+    lineHeight: 19,
+    fontFamily: theme.typography.bodySmall.fontFamily,
+    color: theme.colors.warning,
+    ...visualRightText,
   },
   composer: {
     flexDirection: 'row-reverse',
