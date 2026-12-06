@@ -5,6 +5,8 @@ import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import { BottomSheet } from '@components/BottomSheet';
 import { Button } from '@components/Button';
+import { AreaPicker } from '@components/AreaPicker';
+import { usePublicPlaces } from '@hooks/usePublicPlaces';
 import { useAccountSheet } from '@hooks/useAccountSheet';
 import { useAuth } from '@hooks/useAuth';
 import { useFeedStore } from '@hooks/useFeedStore';
@@ -69,6 +71,29 @@ export const AccountSheet: React.FC = () => {
   const openAdminReview = () => {
     close();
     router.push('/admin-review');
+  };
+
+  // The city the member trains in (city level only). Saved at once; discovery then shows the new area.
+  const areas = usePublicPlaces((state) => state.areas);
+  const loadPlaces = usePublicPlaces((state) => state.load);
+  useEffect(() => {
+    if (visible && !DEMO_DATA) loadPlaces();
+  }, [visible, loadPlaces]);
+  const [areaOpen, setAreaOpen] = useState(false);
+  const [areaBusy, setAreaBusy] = useState(false);
+  const [areaError, setAreaError] = useState<string | null>(null);
+  const currentArea = areas.find((area) => area.id === user?.areaId);
+  const changeArea = async (areaId: number | null) => {
+    setAreaError(null);
+    setAreaBusy(true);
+    const saved = await saveProfile({ areaId });
+    setAreaBusy(false);
+    if (!saved) {
+      setAuthError(null);
+      setAreaError('לא הצלחנו לשמור את העיר. נסה שוב');
+      return;
+    }
+    setAreaOpen(false);
   };
 
   const handleSignOut = async () => {
@@ -173,6 +198,27 @@ ${message}`)) changePhoto();
           {!!photoError && <Text style={styles.error}>{photoError}</Text>}
         </View>
       )}
+      {!DEMO_DATA && areas.length > 0 && (
+        <View style={styles.photoWrap}>
+          <Text style={styles.areaLine}>{`העיר שלי: ${currentArea ? currentArea.name : 'לא צוינה'}`}</Text>
+          <Button
+            label={areaOpen ? 'סגור' : currentArea ? 'שנה עיר' : 'בחר עיר'}
+            variant="secondary"
+            size="lg"
+            disabled={areaBusy}
+            onPress={() => setAreaOpen((open) => !open)}
+          />
+          {areaOpen && (
+            <AreaPicker
+              areas={areas}
+              value={user?.areaId ?? null}
+              onChange={changeArea}
+              hint="רק שם העיר מוצג לשותפים. אנחנו לא שומרים מיקום מדויק ולא כתובת."
+            />
+          )}
+          {!!areaError && <Text style={styles.error}>{areaError}</Text>}
+        </View>
+      )}
       <Text style={styles.note}>הנתונים שלך שמורים בחשבון הזה. כשתתנתק, הנתונים המקומיים במכשיר יימחקו.</Text>
       <View style={styles.buttons}>
         {user?.isAdmin && <Button label="בדיקות אימות (מנהל)" variant="secondary" size="lg" onPress={openAdminReview} />}
@@ -209,6 +255,14 @@ const styles = StyleSheet.create({
   },
   photoWrap: {
     marginBottom: theme.spacing.lg,
+  },
+  areaLine: {
+    width: '100%',
+    fontSize: 14,
+    fontFamily: theme.typography.bodySmall.fontFamily,
+    color: theme.colors.text,
+    ...visualRightText,
+    marginBottom: theme.spacing.sm,
   },
   blockedWrap: {
     marginTop: theme.spacing.xl,

@@ -37,10 +37,12 @@ interface PartnerCardProps {
   onPass: () => void;
   onInterested: () => void;
   onOpenProfile: () => void;
+  // The member's city, shown instead of a distance (real members have no exact location, only a city they chose).
+  areaName?: string;
 }
 
 export const PartnerCard = React.forwardRef<PartnerCardHandle, PartnerCardProps>(function PartnerCard(
-  { partner, onPass, onInterested, onOpenProfile },
+  { partner, onPass, onInterested, onOpenProfile, areaName },
   ref
 ) {
   const translateX = useSharedValue(0);
@@ -111,6 +113,12 @@ export const PartnerCard = React.forwardRef<PartnerCardHandle, PartnerCardProps>
               <View style={styles.distancePill}>
                 <MapPin color={theme.colors.black} size={13} strokeWidth={2} />
                 <Text style={styles.pillText}>{`${partner.distanceKm.toFixed(1)} ק"מ`}</Text>
+              </View>
+            )}
+            {partner.distanceKm === null && !!areaName && (
+              <View style={styles.distancePill}>
+                <MapPin color={theme.colors.black} size={13} strokeWidth={2} />
+                <Text style={styles.pillText}>{areaName}</Text>
               </View>
             )}
             <View style={styles.matchPill}>

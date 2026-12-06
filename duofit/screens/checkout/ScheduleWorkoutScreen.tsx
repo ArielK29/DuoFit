@@ -3,7 +3,7 @@ import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useWorkoutStore } from '@hooks/useWorkoutStore';
 import { scheduleWorkoutReminder } from '@lib/notifications';
 import { BackButton } from '@components/BackButton';
-import { ScheduleForm } from '@components/ScheduleForm';
+import { ScheduleForm, type ChosenPlace } from '@components/ScheduleForm';
 import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
 
@@ -15,12 +15,12 @@ export function ScheduleWorkoutScreen() {
   >();
   const scheduleWorkout = useWorkoutStore((state) => state.scheduleWorkout);
 
-  const handleConfirm = (scheduledAt: Date, location: string) => {
+  const handleConfirm = (scheduledAt: Date, place: ChosenPlace) => {
     const workout = scheduleWorkout({
       partnerId,
       partnerName,
       activity,
-      location,
+      location: place.name,
       scheduledAt: scheduledAt.toISOString(),
     });
     scheduleWorkoutReminder({ activity, partnerName, scheduledAt });

@@ -17,7 +17,7 @@ Setup: two test members (A and B) with a profile each, and one reviewer account;
 | 9 | Places and map | Open the map, grant and deny location, tap pins, offline | Map loads or a plain message; no "coming soon" anywhere | | |
 | 10 | Chat | New chat, send text, long text, rapid sends, receive on the other phone, unread marks | Messages in order, both directions, no duplicates | | |
 | 11 | Report and block | Report a message, a post, a member; block and unblock from "My account" | Hidden for the reporter at once; confirmation shown; unblock works | | |
-| 12 | Schedule a workout | Accept an invitation, schedule form, change date, cancel before start | Both members see it; reminders scheduled; cancel works | | |
+| 12 | Schedule a workout | Accept an invitation, schedule form, change date, pick the place from the public list (search; places in my city come first), send a place request for a missing place, cancel before start | Both members see it; reminders scheduled; cancel works; no typed place is possible; the request is confirmed with a thank-you | | |
 | 13 | Check in | Open the workout window, check in, try outside the window | Check-in works only inside the window, clear message otherwise | | |
 | 14 | Community | Post with and without a photo, like, comment, delete own post, join and leave a group, group chat, weekly challenge, plank timer | Every button responds; feed updates; limits explained | | |
 | 15 | Notifications | Bell, list, mark read, open the target | Counts match; links open the right screen | | |

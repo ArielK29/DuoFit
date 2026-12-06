@@ -2,7 +2,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useChatStore } from '@hooks/useChatStore';
 import { BackButton } from '@components/BackButton';
-import { ScheduleForm } from '@components/ScheduleForm';
+import { ScheduleForm, type ChosenPlace } from '@components/ScheduleForm';
 import { DEMO_DATA } from '@lib/demo';
 import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
@@ -17,10 +17,12 @@ export function InviteToWorkoutScreen() {
   >();
   const sendInvite = useChatStore((state) => state.sendInvite);
 
-  const handleConfirm = (scheduledAt: Date, location: string) => {
+  const handleConfirm = (scheduledAt: Date, place: ChosenPlace) => {
+    // The server accepts an invitation only with a place from the public list: its id and exactly its name.
     sendInvite(partnerId, partnerName, {
       activity: DEFAULT_ACTIVITY,
-      location,
+      location: place.name,
+      placeId: place.id,
       scheduledAt: scheduledAt.toISOString(),
     });
     if (!DEMO_DATA) {
