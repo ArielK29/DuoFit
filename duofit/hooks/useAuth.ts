@@ -5,6 +5,7 @@ import { authErrorMessage, EMAIL_ALREADY_REGISTERED_MESSAGE, isExistingAccountRe
 import { appLinkUrl } from '@lib/appLinks';
 import type { AuthLink } from '@lib/authLinks';
 import { readPickedImage } from '@lib/readLocalFile';
+import { profileUpdateRow, uploadAvatarBytes } from '@lib/avatarUpload';
 import { DEMO_DATA } from '@lib/demo';
 import { canUseApp, type VerificationStatus } from '@lib/identity';
 import { fetchMyVerification } from '@lib/remoteIdentity';
@@ -128,10 +129,7 @@ async function loadUser(session: Session | null, previous: User | null): Promise
 
 async function uploadAvatar(userId: string, localUri: string): Promise<string> {
   const bytes = await readPickedImage(localUri);
-  const path = `${userId}/avatar-${Date.now()}.jpg`;
-  const { error } = await supabase.storage.from('avatars').upload(path, bytes, { contentType: 'image/jpeg', upsert: true });
-  if (error) throw error;
-  return supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl;
+  return uploadAvatarBytes(supabase.storage.from('avatars'), userId, bytes);
 }
 
 export const useAuth = create<AuthState>()((set, get) => ({
@@ -284,15 +282,7 @@ export const useAuth = create<AuthState>()((set, get) => ({
     try {
       const avatarUrl = update.localAvatarUri ? await uploadAvatar(current.id, update.localAvatarUri) : undefined;
 
-      const row = {
-        ...(update.name !== undefined && { display_name: update.name.trim() }),
-        ...(update.bio !== undefined && { bio: update.bio.trim() || null }),
-        ...(update.gender !== undefined && { gender: update.gender }),
-        ...(update.fitnessLevel !== undefined && { fitness_level: update.fitnessLevel }),
-        ...(update.favoriteActivities !== undefined && { favorite_activities: update.favoriteActivities }),
-        ...(update.areaId !== undefined && { area_id: update.areaId }),
-        ...(avatarUrl !== undefined && { avatar_url: avatarUrl }),
-      };
+      const row = profileUpdateRow(update, avatarUrl);
 
       const { data, error } = await supabase.from('profiles').update(row).eq('id', current.id).select('*').single();
       if (error) throw error;
