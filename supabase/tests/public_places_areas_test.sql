@@ -10,6 +10,7 @@ declare
   conv uuid;
   good_place uuid;
   inv uuid := gen_random_uuid();
+  inv2 uuid := gen_random_uuid();
   res text := '';
   n int;
   aid smallint;
@@ -181,6 +182,29 @@ begin
   update public.profiles set area_id = aid where id = u2;
   get diagnostics n = row_count;
   res := res || '13b a member cannot set another member''s area (expect 0 rows): ' || n || ' ' || case when n = 0 then 'good' else 'BAD' end || E'\n';
+
+  -- 14 an old invitation (typed place, sent while the switch was OFF) cannot be accepted after the switch is ON; declining still works
+  reset role;
+  update public.app_flags set enabled = false where key = 'public_places_only';
+  insert into public.messages (id, conversation_id, sender_id, kind, invite)
+  values (inv2, conv, u1, 'invite', jsonb_build_object('activity', 'אימון משותף', 'location', 'אצלי בבית', 'scheduledAt', soon, 'status', 'pending'));
+  update public.app_flags set enabled = true where key = 'public_places_only';
+  perform set_config('request.jwt.claims', json_build_object('sub', u2, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+  begin
+    update public.messages set invite = invite || '{"status":"accepted"}'::jsonb where id = inv2;
+    res := res || '14a accepting an old typed-place invitation: BAD (accepted)' || E'\n';
+  exception when check_violation then
+    res := res || '14a accepting an old typed-place invitation is refused: good' || E'\n';
+  end;
+  select count(*) into n from public.workouts where id = inv2;
+  res := res || '14b no workout was created for it (expect 0): ' || n || ' ' || case when n = 0 then 'good' else 'BAD' end || E'\n';
+  begin
+    update public.messages set invite = invite || '{"status":"declined"}'::jsonb where id = inv2;
+    res := res || '14c declining the old invitation still works: good' || E'\n';
+  exception when others then
+    res := res || '14c declining the old invitation still works: BAD ' || sqlerrm || E'\n';
+  end;
 
   reset role;
   raise exception E'RESULTS (rolled back):\n%', res;

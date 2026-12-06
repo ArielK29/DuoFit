@@ -17,7 +17,8 @@
 --  3. place_requests: a member asks to add a place; only a reviewer (admin) reads it. Rate limit: 5 per day.
 --  4. With the switch ON, a new invitation is accepted only when: its placeId is an active row of public_places, its location text is
 --     exactly that place's name, its activity is a known activity name, and it carries no other keys. This also closes the invitation as
---     a channel for an address (an address typed into "activity" or an extra key).
+--     a channel for an address (an address typed into "activity" or an extra key). The same check runs when an invitation is ACCEPTED,
+--     so an old pending invitation with a typed place (sent before the switch) can no longer become a workout; it can still be declined.
 -- NOT closed by the server (cannot be): free text in chat messages. The app warns about addresses, members can report, and the identity
 -- check limits who can chat at all.
 -- Test: supabase/tests/public_places_areas_test.sql (rolled back; every line must say good).
@@ -142,6 +143,12 @@ begin
   if not coalesce((select f.enabled from public.app_flags f where f.key = 'public_places_only'), false) then
     return new;
   end if;
+  -- An update is checked only when it ACCEPTS an invitation: an invitation sent before the switch was turned on (for example a typed
+  -- place from build 1.0.1) must not turn into a workout at a place that is not on the list. Declining is always allowed.
+  if tg_op = 'UPDATE'
+     and not ((new.invite ->> 'status') = 'accepted' and (old.invite ->> 'status') is distinct from 'accepted') then
+    return new;
+  end if;
 
   -- Only the keys the app sends: nothing else can carry text to the other member.
   if exists (
@@ -168,5 +175,5 @@ begin
 end;
 $$;
 revoke execute on function private.messages_require_public_place() from public, anon, authenticated;
-create trigger messages_require_public_place before insert on public.messages
+create trigger messages_require_public_place before insert or update on public.messages
   for each row execute function private.messages_require_public_place();
