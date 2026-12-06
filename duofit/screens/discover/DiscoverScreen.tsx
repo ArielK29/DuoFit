@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View, Text, ScrollView, Pressable, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { MessageCircle, SearchX, SlidersHorizontal, WifiOff, X, Zap } from 'lucide-react-native';
@@ -12,6 +12,8 @@ import {
   usePartnerMatching,
 } from '@hooks/usePartnerMatching';
 import { useChatStore } from '@hooks/useChatStore';
+import { useAuth } from '@hooks/useAuth';
+import { usePublicPlaces } from '@hooks/usePublicPlaces';
 import { PartnerCard, PartnerCardHandle } from '@screens/discover/PartnerCard';
 import { PlacesView } from '@screens/discover/PlacesView';
 import { EmptyState } from '@components/EmptyState';
@@ -46,7 +48,8 @@ function isDefault(filters: PartnerFilters): boolean {
     filters.maxAge === DEFAULT_FILTERS.maxAge &&
     filters.radiusKm === DEFAULT_FILTERS.radiusKm &&
     filters.activities.length === 0 &&
-    filters.levels.length === 0
+    filters.levels.length === 0 &&
+    (filters.areaId ?? null) === null
   );
 }
 
@@ -57,6 +60,13 @@ export function DiscoverScreen() {
   const [sheetVisible, setSheetVisible] = useState(false);
   const cardRef = useRef<PartnerCardHandle>(null);
   const ensureConversation = useChatStore((state) => state.ensureConversation);
+  // City names for the partner cards and the "באזור שלי" chip (the list comes from the server and is cached).
+  const areas = usePublicPlaces((state) => state.areas);
+  const loadPlaces = usePublicPlaces((state) => state.load);
+  useEffect(() => {
+    loadPlaces();
+  }, [loadPlaces]);
+  const myAreaId = useAuth((state) => state.user?.areaId ?? null);
 
   const { allPartners, candidates, currentPartner, viewerOrigin, isLoading, loadFailed, isEmpty, interested, pass, refresh } =
     usePartnerMatching(filters);
@@ -114,6 +124,7 @@ export function DiscoverScreen() {
   // Swipe / invite / message sit in a bar pinned above the tab bar (thumb zone).
   const showActions = viewMode === 'partners' && !isLoading && !loadFailed && !isEmpty && !!currentPartner;
 
+  const areaChipActive = myAreaId !== null && filters.areaId === myAreaId;
   const ageChipActive = filters.maxAge === QUICK_AGE;
   const radiusChipActive = filters.radiusKm === QUICK_RADIUS_KM;
 
@@ -153,6 +164,13 @@ export function DiscoverScreen() {
               style={styles.chipsScroll}
             >
               <QuickChip label="כולם" active={isDefault(filters)} onPress={() => setFilters(DEFAULT_FILTERS)} />
+              {myAreaId !== null && (
+                <QuickChip
+                  label="באזור שלי"
+                  active={areaChipActive}
+                  onPress={() => setFilters((prev) => ({ ...prev, areaId: areaChipActive ? null : myAreaId }))}
+                />
+              )}
               <QuickChip
                 label={`גיל 21–${QUICK_AGE}`}
                 active={ageChipActive}
@@ -222,6 +240,7 @@ export function DiscoverScreen() {
                   ref={cardRef}
                   key={currentPartner.id}
                   partner={currentPartner}
+                  areaName={areas.find((area) => area.id === currentPartner.areaId)?.name}
                   onPass={pass}
                   onInterested={handleInterested}
                   onOpenProfile={() =>
