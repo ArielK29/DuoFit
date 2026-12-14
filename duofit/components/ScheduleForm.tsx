@@ -16,6 +16,7 @@ import { MAX_PLACE_LENGTH } from '@lib/placeSearch';
 import { groupPlaces, validatePlaceRequest, PLACE_KIND_LABEL, type PublicPlace } from '@lib/publicPlaces';
 import { requestPlace } from '@lib/remotePlaces';
 import { DEMO_DATA } from '@lib/demo';
+import { applyPickerChange } from '@lib/pickerChange';
 
 // Members meet only in public places: the place is always one row of the approved list (the server enforces the same rule).
 export interface ChosenPlace {
@@ -28,18 +29,6 @@ function defaultScheduledAt(): Date {
   date.setDate(date.getDate() + 1);
   date.setHours(18, 0, 0, 0);
   return date;
-}
-
-function mergeDatePart(base: Date, datePart: Date): Date {
-  const merged = new Date(base);
-  merged.setFullYear(datePart.getFullYear(), datePart.getMonth(), datePart.getDate());
-  return merged;
-}
-
-function mergeTimePart(base: Date, timePart: Date): Date {
-  const merged = new Date(base);
-  merged.setHours(timePart.getHours(), timePart.getMinutes(), 0, 0);
-  return merged;
 }
 
 interface ScheduleFormProps {
@@ -125,12 +114,18 @@ ${message}`)) send();
     ]);
   };
 
+  // iPhone: the picker opens right under the date and time buttons (a month calendar for the date, a large wheel for the
+  // time) and stays open until "סיום". It used to open at the bottom of the form, under the place list, and closed after
+  // the first turn. Android: the system dialog as before.
   const handlePickerChange = (event: { type: string }, selected?: Date) => {
     const mode = activePicker;
-    setActivePicker(null);
-    if (event.type !== 'set' || !selected || !mode) return;
-    setScheduledAt((prev) => (mode === 'date' ? mergeDatePart(prev, selected) : mergeTimePart(prev, selected)));
+    if (!mode) return;
+    const { next, close } = applyPickerChange(Platform.OS, mode, scheduledAt, event, selected);
+    if (close) setActivePicker(null);
+    if (next.getTime() !== scheduledAt.getTime()) setScheduledAt(next);
   };
+  const togglePicker = (mode: 'date' | 'time') =>
+    setActivePicker((open) => (open === mode && Platform.OS === 'ios' ? null : mode));
 
   const renderPlace = (option: PublicPlace) => {
     const selected = place?.id === option.id;
@@ -154,19 +149,49 @@ ${message}`)) send();
       <Card style={styles.section}>
         <Text style={styles.sectionLabel}>מתי</Text>
         <View style={styles.dateTimeRow}>
-          <Pressable style={styles.dateTimeButton} onPress={() => setActivePicker('date')}>
+          <Pressable
+            style={[styles.dateTimeButton, activePicker === 'date' && styles.dateTimeButtonActive]}
+            onPress={() => togglePicker('date')}
+            accessibilityRole="button"
+            accessibilityLabel="בחירת תאריך"
+          >
             <Calendar color={theme.colors.cyan} size={18} strokeWidth={2} />
             <Text style={styles.dateTimeText}>
               {scheduledAt.toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}
             </Text>
           </Pressable>
-          <Pressable style={styles.dateTimeButton} onPress={() => setActivePicker('time')}>
+          <Pressable
+            style={[styles.dateTimeButton, activePicker === 'time' && styles.dateTimeButtonActive]}
+            onPress={() => togglePicker('time')}
+            accessibilityRole="button"
+            accessibilityLabel="בחירת שעה"
+          >
             <Clock color={theme.colors.cyan} size={18} strokeWidth={2} />
             <Text style={styles.dateTimeText}>
               {scheduledAt.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}
             </Text>
           </Pressable>
         </View>
+        {activePicker ? (
+          <View style={Platform.OS === 'ios' ? styles.pickerPanel : undefined}>
+            <DateTimePicker
+              value={scheduledAt}
+              mode={activePicker}
+              minimumDate={pickerBounds.min}
+              maximumDate={pickerBounds.max}
+              display={Platform.OS === 'ios' ? (activePicker === 'date' ? 'inline' : 'spinner') : 'default'}
+              locale="he-IL"
+              themeVariant="dark"
+              accentColor={theme.colors.cyan}
+              textColor={theme.colors.text}
+              onChange={handlePickerChange}
+              style={Platform.OS === 'ios' ? styles.pickerIos : undefined}
+            />
+            {Platform.OS === 'ios' ? (
+              <Button label="סיום" variant="primary" size="lg" onPress={() => setActivePicker(null)} />
+            ) : null}
+          </View>
+        ) : null}
         <Text style={styles.fullDate} accessibilityLiveRegion="polite">
           {fullHebrewDate(scheduledAt)}
         </Text>
@@ -258,17 +283,6 @@ ${message}`)) send();
         </Card>
       ) : null}
 
-      {activePicker && (
-        <DateTimePicker
-          value={scheduledAt}
-          mode={activePicker}
-          minimumDate={pickerBounds.min}
-          maximumDate={pickerBounds.max}
-          display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-          onChange={handlePickerChange}
-        />
-      )}
-
       <View style={styles.ctaWrapper}>
         <Button
           label={confirmLabel}
@@ -355,6 +369,20 @@ const styles = StyleSheet.create({
     minHeight: 52,
     backgroundColor: theme.colors.surfaceHover,
     borderRadius: theme.borderRadius.lg,
+  },
+  dateTimeButtonActive: {
+    borderWidth: 2,
+    borderColor: theme.colors.cyan,
+  },
+  pickerPanel: {
+    marginTop: theme.spacing.md,
+    padding: theme.spacing.sm,
+    gap: theme.spacing.sm,
+    backgroundColor: theme.colors.surfaceHover,
+    borderRadius: theme.borderRadius.lg,
+  },
+  pickerIos: {
+    alignSelf: 'stretch',
   },
   dateTimeText: {
     fontSize: 15,
