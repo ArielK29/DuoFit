@@ -15,6 +15,7 @@ import { groupIdFromKey, isGroupKey, sendGroupMessage } from '@lib/remoteGroups'
 import { notifyInviteAnswered } from '@lib/notifications';
 import { isInviteLimitError } from '@lib/subscription';
 import { notifyInviteLimit } from '@lib/notifyInviteLimit';
+import { inviteAnswerFailureMessage } from '@lib/inviteAnswerError';
 import {
   MessageRow,
   conversationIdForPartner,
@@ -550,7 +551,7 @@ export const useChatStore = create<ChatState>()(
               });
               if (accept) applyAcceptance(partnerId, conversation.partnerName, messageId, answered);
             })
-            .catch(notifyFailure)
+            .catch((error) => notifyFailure(inviteAnswerFailureMessage(error)))
             .finally(() => answering.delete(messageId));
           return;
         }
