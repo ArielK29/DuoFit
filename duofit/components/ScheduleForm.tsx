@@ -13,7 +13,7 @@ import { visualRightText } from '@lib/rtl';
 import { createSubmitGuard } from '@lib/loadState';
 import { dateConfirmQuestion, fullHebrewDate, needsDateConfirm, scheduleHint } from '@lib/scheduleHint';
 import { MAX_PLACE_LENGTH } from '@lib/placeSearch';
-import { groupPlaces, validatePlaceRequest, PLACE_KIND_LABEL, type PublicPlace } from '@lib/publicPlaces';
+import { groupPlaces, placeDetail, validatePlaceRequest, type PublicPlace } from '@lib/publicPlaces';
 import { requestPlace } from '@lib/remotePlaces';
 import { DEMO_DATA } from '@lib/demo';
 import { applyPickerChange } from '@lib/pickerChange';
@@ -62,7 +62,7 @@ export const ScheduleForm: React.FC<ScheduleFormProps> = ({ confirmLabel, onConf
   const [placeId, setPlaceId] = useState<string | null>(null);
   const place = places.find((option) => option.id === placeId) ?? null;
   const [query, setQuery] = useState('');
-  const groups = groupPlaces(places, query, myAreaId);
+  const groups = groupPlaces(places, query, myAreaId, areas);
   const noMatch = groups.inArea.length === 0 && groups.elsewhere.length === 0;
 
   // A place that is missing from the list is sent to a reviewer; it never becomes selectable by itself.
@@ -129,6 +129,7 @@ ${message}`)) send();
 
   const renderPlace = (option: PublicPlace) => {
     const selected = place?.id === option.id;
+    const detail = placeDetail(option, areas);
     return (
       <Pressable
         key={option.id}
@@ -136,10 +137,13 @@ ${message}`)) send();
         onPress={() => setPlaceId(option.id)}
         accessibilityRole="button"
         accessibilityState={{ selected }}
-        accessibilityLabel={`${option.name}, ${PLACE_KIND_LABEL[option.kind]}`}
+        accessibilityLabel={detail ? `${option.name}, ${detail}` : option.name}
       >
         <MapPin color={selected ? theme.colors.black : theme.colors.textSecondary} size={14} strokeWidth={2} />
-        <Text style={[styles.locationText, selected && styles.locationTextSelected]}>{option.name}</Text>
+        <View style={styles.locationTextWrap}>
+          <Text style={[styles.locationText, selected && styles.locationTextSelected]}>{option.name}</Text>
+          {detail ? <Text style={[styles.locationDetail, selected && styles.locationTextSelected]}>{detail}</Text> : null}
+        </View>
       </Pressable>
     );
   };
@@ -211,7 +215,7 @@ ${message}`)) send();
           accessibilityLabel="חיפוש מקום"
         />
 
-        {place ? <Text style={styles.chosenLine}>{`המקום שנבחר: ${place.name}`}</Text> : null}
+        {place ? <Text style={styles.chosenLine}>{`המקום שנבחר: ${[place.name, placeDetail(place, areas)].filter(Boolean).join(' · ')}`}</Text> : null}
         {placesStatus === 'loading' || placesStatus === 'idle' ? <Text style={styles.hint}>טוענים את המקומות...</Text> : null}
         {placesStatus === 'failed' ? (
           <View>
@@ -420,6 +424,15 @@ const styles = StyleSheet.create({
   },
   locationPillSelected: {
     backgroundColor: theme.colors.cyan,
+  },
+  locationTextWrap: {
+    paddingVertical: theme.spacing.xs,
+  },
+  locationDetail: {
+    fontSize: 12,
+    fontFamily: theme.typography.label.fontFamily,
+    color: theme.colors.textSecondary,
+    opacity: 0.8,
   },
   locationText: {
     fontSize: 14,
