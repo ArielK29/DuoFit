@@ -11,6 +11,7 @@ import { theme } from '@styles/theme';
 import { visualRightText } from '@lib/rtl';
 import { useAuth, FitnessLevel, Gender } from '@hooks/useAuth';
 import { checkText } from '@lib/contentFilter';
+import { pickImage } from '@lib/pickImage';
 import {
   MAX_ACTIVITIES,
   MAX_CUSTOM_ACTIVITY_CHARS,
@@ -59,6 +60,21 @@ export const ProfileSetupScreen: React.FC = () => {
   const [customText, setCustomText] = useState('');
   const [fitnessLevel, setFitnessLevel] = useState<FitnessLevel | null>(user?.fitnessLevel ?? null);
   const [bio, setBio] = useState(user?.bio ?? '');
+  // The profile photo: a member without a photo and a few words about himself is hidden from other members.
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const choosePhoto = async () => {
+    setError(null);
+    setPhotoBusy(true);
+    try {
+      const uri = await pickImage('avatar', { square: true });
+      if (uri) setPhotoUri(uri);
+    } catch {
+      setError('לא הצלחנו לפתוח את גלריית התמונות');
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
   // The city the member trains in (optional, city level only). The list comes from the server.
   const areas = usePublicPlaces((state) => state.areas);
   const loadPlaces = usePublicPlaces((state) => state.load);
@@ -74,7 +90,7 @@ export const ProfileSetupScreen: React.FC = () => {
 
   const next = async () => {
     setError(null);
-    const problem = stepProblem(step, { gender, activities, fitnessLevel });
+    const problem = stepProblem(step, { gender, activities, fitnessLevel, bio, hasPhoto: photoUri !== null || !!user?.avatar });
     if (problem) {
       setError(problem);
       return;
@@ -93,6 +109,7 @@ export const ProfileSetupScreen: React.FC = () => {
       gender: gender ?? undefined,
       fitnessLevel: fitnessLevel ?? undefined,
       favoriteActivities: activities,
+      ...(photoUri !== null && { localAvatarUri: photoUri }),
       ...(areaId !== null && { areaId }),
     });
     if (ok) {
@@ -230,7 +247,7 @@ export const ProfileSetupScreen: React.FC = () => {
               ))}
             </View>
             <Input
-              label="קצת עליי (אופציונלי)"
+              label="קצת עליי"
               placeholder="ספר לנו על עצמך..."
               value={bio}
               onChangeText={setBio}
@@ -238,6 +255,18 @@ export const ProfileSetupScreen: React.FC = () => {
               numberOfLines={3}
               disabled={loading}
             />
+            <View style={styles.areaSection}>
+              <Text style={styles.areaTitle}>{photoUri || user?.avatar ? 'תמונת הפרופיל נבחרה' : 'תמונת פרופיל'}</Text>
+              <Button
+                label={photoUri || user?.avatar ? 'החלף תמונה' : 'בחר תמונה'}
+                variant="secondary"
+                size="lg"
+                loading={photoBusy}
+                disabled={loading || photoBusy}
+                onPress={choosePhoto}
+              />
+              <Text style={styles.areaTitle}>ללא תמונה וכמה מילים על עצמך, הפרופיל לא יוצג לשותפים</Text>
+            </View>
             {areas.length > 0 && (
               <View style={styles.areaSection}>
                 <Text style={styles.areaTitle}>באיזו עיר אתה מתאמן? (אופציונלי)</Text>
