@@ -27,13 +27,17 @@ test('toggleActivity: adds, removes, and stops at the maximum of five', () => {
 });
 
 test('stepProblem: says what is missing on the current step, nothing when it is fine', () => {
-  const empty = { gender: null, activities: [] as string[], fitnessLevel: null };
+  const empty = { gender: null, activities: [] as string[], fitnessLevel: null, bio: '', hasPhoto: false };
   assert.equal(stepProblem('gender', empty), 'בחר מגדר');
   assert.equal(stepProblem('gender', { ...empty, gender: 'M' }), null);
   assert.equal(stepProblem('activities', empty), 'בחר לפחות ספורט אחד');
   assert.equal(stepProblem('activities', { ...empty, activities: ['ריצה'] }), null);
   assert.equal(stepProblem('level', empty), 'בחר את הרמה שלך');
-  assert.equal(stepProblem('level', { ...empty, fitnessLevel: 'Beginner' }), null);
+  const level = { ...empty, fitnessLevel: 'Beginner' };
+  assert.equal(stepProblem('level', level), 'כתוב כמה מילים על עצמך');
+  assert.equal(stepProblem('level', { ...level, bio: '   ' }), 'כתוב כמה מילים על עצמך');
+  assert.equal(stepProblem('level', { ...level, bio: 'אוהב לרוץ' }), 'הוסף תמונת פרופיל');
+  assert.equal(stepProblem('level', { ...level, bio: 'אוהב לרוץ', hasPhoto: true }), null);
 });
 
 test('addCustomActivity: a sport of his own is added, trimmed, within the limits', () => {

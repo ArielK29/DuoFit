@@ -25,8 +25,9 @@ import { SkeletonLoader } from '@components/SkeletonLoader';
 import { StickyActionBar, STICKY_BAR_CLEARANCE } from '@components/StickyActionBar';
 import { theme } from '@styles/theme';
 import { DEMO_DATA } from '@lib/demo';
+import { hiddenProfileMessage } from '@lib/profileVisibility';
 import { shareInvite } from '@lib/shareInvite';
-import { visualRight } from '@lib/rtl';
+import { visualRight, visualRightText } from '@lib/rtl';
 
 type ViewMode = 'partners' | 'places';
 
@@ -67,6 +68,7 @@ export function DiscoverScreen() {
     loadPlaces();
   }, [loadPlaces]);
   const myAreaId = useAuth((state) => state.user?.areaId ?? null);
+  const hiddenMessage = useAuth((state) => (DEMO_DATA || !state.user ? null : hiddenProfileMessage({ avatar: state.user.avatar, bio: state.user.bio })));
 
   const { allPartners, candidates, currentPartner, viewerOrigin, isLoading, loadFailed, isEmpty, interested, pass, refresh } =
     usePartnerMatching(filters);
@@ -152,6 +154,13 @@ export function DiscoverScreen() {
             )}
           </View>
         </View>
+
+        {!!hiddenMessage && (
+          <Pressable style={styles.hiddenBanner} onPress={() => useAccountSheet.getState().open()} accessibilityRole="button">
+            <Text style={styles.hiddenBannerText}>{hiddenMessage}</Text>
+            <Text style={styles.hiddenBannerAction}>להשלמה לחץ כאן</Text>
+          </Pressable>
+        )}
 
         {SHOW_PLACES && <SegmentedToggle options={VIEW_OPTIONS} value={viewMode} onChange={setViewMode} />}
 
@@ -338,6 +347,26 @@ const styles = StyleSheet.create({
     fontSize: 34,
     fontFamily: theme.typography.h1.fontFamily,
     color: theme.colors.text,
+  },
+  hiddenBanner: {
+    minHeight: 48,
+    gap: theme.spacing.xs,
+    padding: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+    backgroundColor: theme.colors.surfaceHover,
+    borderRadius: theme.borderRadius.md,
+  },
+  hiddenBannerText: {
+    fontSize: 14,
+    fontFamily: theme.typography.bodySmall.fontFamily,
+    color: theme.colors.magenta,
+    ...visualRightText,
+  },
+  hiddenBannerAction: {
+    fontSize: 14,
+    fontFamily: theme.typography.label.fontFamily,
+    color: theme.colors.text,
+    ...visualRightText,
   },
   subtitle: {
     fontSize: 15,

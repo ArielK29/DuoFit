@@ -6,13 +6,16 @@ import { useRouter } from 'expo-router';
 import { BottomSheet } from '@components/BottomSheet';
 import { Button } from '@components/Button';
 import { AreaPicker } from '@components/AreaPicker';
+import { Input } from '@components/Input';
 import { usePublicPlaces } from '@hooks/usePublicPlaces';
 import { useAccountSheet } from '@hooks/useAccountSheet';
 import { useAuth } from '@hooks/useAuth';
 import { useFeedStore } from '@hooks/useFeedStore';
 import { logError } from '@lib/analytics';
 import { DEMO_DATA } from '@lib/demo';
+import { checkText } from '@lib/contentFilter';
 import { pickImage } from '@lib/pickImage';
+import { hiddenProfileMessage } from '@lib/profileVisibility';
 import { countNewSupportRequests } from '@lib/remoteSupport';
 import { visualRightText } from '@lib/rtl';
 import { theme } from '@styles/theme';
@@ -34,6 +37,30 @@ export const AccountSheet: React.FC = () => {
   const unblock = useFeedStore((state) => state.unblock);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  // The few words about the member (a profile without them is hidden from other members).
+  // null = not edited yet: the saved text is shown.
+  const [bioDraft, setBioDraft] = useState<string | null>(null);
+  const bioText = bioDraft ?? user?.bio ?? '';
+  const [bioBusy, setBioBusy] = useState(false);
+  const [bioError, setBioError] = useState<string | null>(null);
+  const saveBio = async () => {
+    setBioError(null);
+    const verdict = checkText(bioText);
+    if (!verdict.ok) {
+      setBioError(verdict.message);
+      return;
+    }
+    setBioBusy(true);
+    const saved = await saveProfile({ bio: bioText.trim() });
+    setBioBusy(false);
+    if (!saved) {
+      setAuthError(null);
+      setBioError('לא הצלחנו לשמור. נסה שוב');
+      return;
+    }
+    setBioDraft(null);
+  };
+  const hiddenMessage = DEMO_DATA ? null : hiddenProfileMessage({ avatar: user?.avatar, bio: user?.bio });
   // How many requests from members wait for the admin (shown on the admin button).
   const [newRequests, setNewRequests] = useState(0);
 
@@ -104,6 +131,11 @@ export const AccountSheet: React.FC = () => {
   // Replace the profile photo of a signed-in member: pick a square crop, upload it, save it.
   // The badge belongs to the face that was checked, so a new photo means a new check: ask first.
   const startChangePhoto = () => {
+    // A first photo has no earlier identity check to lose: no warning needed.
+    if (!user?.avatar) {
+      changePhoto();
+      return;
+    }
     const title = 'להחליף תמונת פרופיל?';
     const message = 'תמונה חדשה מחייבת אימות מחדש עם סרטון קצר, ועד שיאשרו אותה לא תוכל להשתמש באפליקציה.';
     if (Platform.OS === 'web') {
@@ -185,10 +217,11 @@ ${message}`)) changePhoto();
           <Text style={styles.email}>{user?.email}</Text>
         </View>
       </View>
+      {!!hiddenMessage && <Text style={styles.hiddenNote}>{hiddenMessage}</Text>}
       {!DEMO_DATA && (
         <View style={styles.photoWrap}>
           <Button
-            label="החלף תמונת פרופיל"
+            label={user?.avatar ? 'החלף תמונת פרופיל' : 'הוסף תמונת פרופיל'}
             variant="secondary"
             size="lg"
             loading={photoBusy}
@@ -196,6 +229,21 @@ ${message}`)) changePhoto();
             onPress={startChangePhoto}
           />
           {!!photoError && <Text style={styles.error}>{photoError}</Text>}
+        </View>
+      )}
+      {!DEMO_DATA && (
+        <View style={styles.photoWrap}>
+          <Input
+            label="קצת עליי"
+            placeholder="ספר לנו על עצמך..."
+            value={bioText}
+            onChangeText={setBioDraft}
+            multiline
+            numberOfLines={3}
+            disabled={bioBusy}
+          />
+          <Button label="שמור" variant="secondary" size="lg" loading={bioBusy} disabled={bioBusy || bioText.trim() === (user?.bio ?? '').trim()} onPress={saveBio} />
+          {!!bioError && <Text style={styles.error}>{bioError}</Text>}
         </View>
       )}
       {!DEMO_DATA && areas.length > 0 && (
@@ -255,6 +303,14 @@ const styles = StyleSheet.create({
   },
   photoWrap: {
     marginBottom: theme.spacing.lg,
+  },
+  hiddenNote: {
+    width: '100%',
+    fontSize: 14,
+    fontFamily: theme.typography.bodySmall.fontFamily,
+    color: theme.colors.magenta,
+    ...visualRightText,
+    marginBottom: theme.spacing.md,
   },
   areaLine: {
     width: '100%',

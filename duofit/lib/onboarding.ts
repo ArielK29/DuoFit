@@ -60,9 +60,12 @@ export function toggleActivity(selected: string[], activity: string): string[] {
 
 export function stepProblem(
   step: ProfileStep,
-  values: { gender: string | null; activities: string[]; fitnessLevel: string | null }
+  values: { gender: string | null; activities: string[]; fitnessLevel: string | null; bio: string; hasPhoto: boolean }
 ): string | null {
   if (step === 'gender') return values.gender ? null : 'בחר מגדר';
   if (step === 'activities') return values.activities.length > 0 ? null : 'בחר לפחות ספורט אחד';
-  return values.fitnessLevel ? null : 'בחר את הרמה שלך';
+  // The last step also needs a few words and a photo: without them the profile is hidden from other members.
+  if (!values.fitnessLevel) return 'בחר את הרמה שלך';
+  if (values.bio.trim() === '') return 'כתוב כמה מילים על עצמך';
+  return values.hasPhoto ? null : 'הוסף תמונת פרופיל';
 }
