@@ -47,15 +47,29 @@ export function parsePlaceRows(rows: unknown): PublicPlace[] {
   return places;
 }
 
+function cityName(place: PublicPlace, areas: Area[]): string {
+  return areas.find((area) => area.id === place.areaId)?.name ?? '';
+}
+
+// The small line under a place name: the city. A park, beach or court is free to enter, so the city is all a member needs.
+// A gym or studio also says what it is, so nobody expects a free public park there.
+export function placeDetail(place: PublicPlace, areas: Area[]): string {
+  const city = cityName(place, areas);
+  if (place.kind === 'gym' || place.kind === 'studio') return city ? `${PLACE_KIND_LABEL[place.kind]} · ${city}` : PLACE_KIND_LABEL[place.kind];
+  return city;
+}
+
 export interface PlaceGroups {
   inArea: PublicPlace[];
   elsewhere: PublicPlace[];
 }
 
 // Search by name; places in the member's own area come first, the rest are listed as "other areas".
-export function groupPlaces(places: PublicPlace[], query: string, areaId: number | null): PlaceGroups {
+export function groupPlaces(places: PublicPlace[], query: string, areaId: number | null, areas: Area[] = []): PlaceGroups {
   const needle = query.trim().toLowerCase();
-  const matching = needle ? places.filter((place) => place.name.toLowerCase().includes(needle)) : places;
+  const matching = needle
+    ? places.filter((place) => place.name.toLowerCase().includes(needle) || cityName(place, areas).toLowerCase().includes(needle))
+    : places;
   const inArea: PublicPlace[] = [];
   const elsewhere: PublicPlace[] = [];
   for (const place of matching) {
