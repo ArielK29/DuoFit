@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { View, Text, Pressable, StyleSheet, Platform, Alert } from 'react-native';
+import { View, Text, Pressable, ScrollView, StyleSheet, Platform, Alert } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Calendar, Clock, MapPin } from 'lucide-react-native';
 import { Card } from '@components/Card';
@@ -148,8 +148,15 @@ ${message}`)) send();
     );
   };
 
+  // The place list is long: it scrolls, and the confirm button stays below it, always within reach.
   return (
-    <>
+    <View style={styles.form}>
+      <ScrollView
+        style={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
       <Card style={styles.section}>
         <Text style={styles.sectionLabel}>מתי</Text>
         <View style={styles.dateTimeRow}>
@@ -286,6 +293,7 @@ ${message}`)) send();
           </View>
         </Card>
       ) : null}
+      </ScrollView>
 
       <View style={styles.ctaWrapper}>
         <Button
@@ -296,11 +304,17 @@ ${message}`)) send();
           onPress={submit}
         />
       </View>
-    </>
+    </View>
   );
 };
 
 const styles = StyleSheet.create({
+  form: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
   section: {
     marginBottom: theme.spacing.md,
     borderRadius: theme.borderRadius.xl * 1.5,
@@ -443,7 +457,7 @@ const styles = StyleSheet.create({
     color: theme.colors.black,
   },
   ctaWrapper: {
-    marginTop: 'auto',
-    marginBottom: theme.spacing.xl,
+    paddingTop: theme.spacing.sm,
+    marginBottom: theme.spacing.lg,
   },
 });
