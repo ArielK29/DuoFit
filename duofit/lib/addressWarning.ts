@@ -22,6 +22,51 @@ function hasNumberNear(text: string, match: RegExpMatchArray): boolean {
   return /^\s*(\S+\s+){0,2}\d{1,3}\b/.test(after) || /\d{1,3}\s+(\S+\s+)?$/.test(before);
 }
 
+// Members often send a bare address: "לוע הארי 6" or "הרצל 5 תל אביב", with no "רחוב" in front. That is flagged only when the message
+// is JUST a short name plus one house number (and maybe a city), and nothing in it is a unit, a time, a floor or a plain pleasantry,
+// so "5 קילומטר", "קומה 2" and "מחר ב-6" stay quiet. A word that starts like one of these (with a one-letter prefix) also counts.
+const NOT_AN_ADDRESS_WORD = new RegExp(
+  '^[בהלמוש]?(' +
+    [
+      'קומה', 'כניסה', 'שער', 'שורה', 'מסלול', 'חדר', 'מגרש', 'תחנה', 'קבוצה', 'סט', 'סטים', 'סבב', 'יום', 'ימים', 'שבוע', 'שבועות',
+      'חודש', 'חודשים', 'גיל', 'בן', 'בת', 'לילה', 'פעם', 'פעמים', 'אחוז', 'דקה', 'דקות', 'שעה', 'שעות', 'שניות', 'קילומטר', 'קילו',
+      'ק"מ', 'ק"ג', 'גרם', 'מטר', 'מטרים', 'חזרות', 'חזרה', 'צעדים', 'קלוריות', 'אנשים', 'בבוקר', 'בערב', 'בצהריים', 'מחר', 'היום',
+      'מחרתיים', 'אתמול', 'שקל', 'שקלים', '₪', 'אחרי', 'לפני', 'עד', 'בערך', 'של', 'את', 'עם', 'גם', 'או', 'אם', 'כי', 'אנחנו',
+      'אתה', 'הוא', 'היא', 'לא', 'כן', 'תודה', 'סבבה', 'אוקיי', 'אוקי', 'יופי', 'שלום', 'היי', 'ok', 'okay',
+    ].join('|') +
+    ')$',
+  'i'
+);
+const BARE_WORD = /^[֐-׿A-Za-z'"׳״.-]+$/;
+const HOUSE_NUMBER = /^\d{1,3}[א-ת]?$/;
+
+function hasNotAnAddressWord(tokens: string[]): boolean {
+  return tokens.some((token) => NOT_AN_ADDRESS_WORD.test(token));
+}
+
+function splitWords(value: string): string[] {
+  return value.split(/[\s,]+/).filter(Boolean);
+}
+
+function looksLikeBareAddress(value: string): boolean {
+  if (value.length > 45 || /[?:/@]/.test(value)) return false;
+  const tokens = splitWords(value);
+  const withDigits = tokens.filter((token) => /\d/.test(token));
+  if (withDigits.length !== 1 || !HOUSE_NUMBER.test(withDigits[0])) return false;
+  const at = tokens.indexOf(withDigits[0]);
+  const before = tokens.slice(0, at);
+  const after = tokens.slice(at + 1);
+  if (before.length < 1 || before.length > 3 || after.length > 2) return false;
+  if (![...before, ...after].every((word) => BARE_WORD.test(word))) return false;
+  return !hasNotAnAddressWord(tokens);
+}
+
+// "הכתובת שלי", "אני גר ברוטשילד 12", "I live at Herzl 5": the member says it is an address or where they live (a number must follow
+// "גר", so "אני גר בתל אביב" is fine, and "אני גר 5 דקות מהפארק" is not an address).
+const ADDRESS_MENTION = /(הכתובת|כתובת)\s+(שלי|שלנו)|\b(my|our) address\b/i;
+const LIVE_AT_HEBREW = /(^|\s)(גר|גרה|גרים|גרות)\s+(\S+\s+){0,2}\d{1,3}\b/;
+const LIVE_AT_ENGLISH = /\bI live (at|on)\s+(\S+\s+){0,2}\d{1,3}\b/i;
+
 export function looksLikeAddress(text: string): boolean {
   const value = text.trim();
   if (!value) return false;
@@ -32,7 +77,9 @@ export function looksLikeAddress(text: string): boolean {
   if (streetEn && hasNumberNear(value, streetEn)) return true;
   if (UNIT_HEBREW.test(value) || UNIT_ENGLISH.test(value)) return true;
   if (HOME_HEBREW.test(value) || HOME_ENGLISH.test(value)) return true;
-  return false;
+  if (ADDRESS_MENTION.test(value)) return true;
+  if ((LIVE_AT_HEBREW.test(value) || LIVE_AT_ENGLISH.test(value)) && !hasNotAnAddressWord(splitWords(value).filter((word) => word !== 'אני'))) return true;
+  return looksLikeBareAddress(value);
 }
 
 export const ADDRESS_WARNING_TEXT =

@@ -41,3 +41,40 @@ test('looksLikeAddress: everyday scheduling words that only look like a home or 
   assert.equal(looksLikeAddress('אני בבית 20 דקות'), false);
   assert.equal(looksLikeAddress('בדרך, תגיע בעוד 5 דקות'), false);
 });
+
+test('looksLikeAddress: a bare street name and number, with or without a city, is flagged', () => {
+  assert.equal(looksLikeAddress('לוע הארי 6'), true);
+  assert.equal(looksLikeAddress('הרצל 5'), true);
+  assert.equal(looksLikeAddress('רוטשילד 12'), true);
+  assert.equal(looksLikeAddress('הרצל 5 תל אביב'), true);
+  assert.equal(looksLikeAddress('לוע הארי 6, ירושלים'), true);
+  assert.equal(looksLikeAddress('  לוע הארי 6  '), true);
+  assert.equal(looksLikeAddress('Herzl 5 Tel Aviv'), true);
+});
+
+test('looksLikeAddress: saying "my address" or "I live at" with a number is flagged', () => {
+  assert.equal(looksLikeAddress('הכתובת שלי'), true);
+  assert.equal(looksLikeAddress('הכתובת שלי היא לוע הארי 6'), true);
+  assert.equal(looksLikeAddress('אני גר ברוטשילד 12'), true);
+  assert.equal(looksLikeAddress('אני גרה בהרצל 5'), true);
+  assert.equal(looksLikeAddress('my address is Herzl 5'), true);
+  assert.equal(looksLikeAddress('I live at Herzl 5'), true);
+});
+
+test('looksLikeAddress: a city alone, or numbers with a unit, a time or a floor, is not flagged', () => {
+  assert.equal(looksLikeAddress('אני גר בתל אביב'), false);
+  assert.equal(looksLikeAddress('אני גרה ברמת גן'), false);
+  assert.equal(looksLikeAddress('5 קילומטר'), false);
+  assert.equal(looksLikeAddress('רצתי 5 קילומטר היום'), false);
+  assert.equal(looksLikeAddress('אני מאחר 10 דקות'), false);
+  assert.equal(looksLikeAddress('3 סטים של 12'), false);
+  assert.equal(looksLikeAddress('קומה 2'), false);
+  assert.equal(looksLikeAddress('כניסה 2'), false);
+  assert.equal(looksLikeAddress('מגרש 3'), false);
+  assert.equal(looksLikeAddress('מחר ב-6'), false);
+  assert.equal(looksLikeAddress('נפגשים בשש 6 אנשים'), false);
+  assert.equal(looksLikeAddress('הגעתי, אני ליד השער 2'), false);
+  assert.equal(looksLikeAddress('אני שוקל 80 קילו'), false);
+  assert.equal(looksLikeAddress('בן 28'), false);
+  assert.equal(looksLikeAddress('12'), false);
+});
