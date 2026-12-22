@@ -6,9 +6,9 @@ import {
   TextInput,
   Pressable,
   StyleSheet,
-  KeyboardAvoidingView,
 } from 'react-native';
 import { useRouter, useLocalSearchParams } from 'expo-router';
+import { KeyboardSafeView } from '@components/KeyboardSafeView';
 import { ArrowLeft, Send, CalendarPlus, Calendar, Clock, MapPin, Check, X, LogOut } from 'lucide-react-native';
 import { useActiveChat } from '@hooks/useActiveChat';
 import { useChatStore, AUTO_REPLY_DELAY_MS, ChatMessage } from '@hooks/useChatStore';
@@ -173,7 +173,7 @@ function ConversationContent() {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior="padding">
+    <KeyboardSafeView style={styles.container}>
       <View style={styles.header}>
         <Pressable style={styles.iconButton} onPress={() => router.back()} accessibilityLabel="חזרה">
           <ArrowLeft color={theme.colors.magenta} size={22} strokeWidth={2} />
@@ -272,7 +272,7 @@ function ConversationContent() {
           <Send color={theme.colors.black} size={18} strokeWidth={2} />
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafeView>
   );
 }
 
