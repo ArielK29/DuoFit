@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Text, StyleSheet, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Platform } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Button } from '@components/Button';
 import { BackButton } from '@components/BackButton';
@@ -10,6 +10,7 @@ import { useSubscriptionStore } from '@hooks/useSubscriptionStore';
 import { buy, loadPlans, manageSubscription, purchasesAvailable, restore, startPurchases, type PlanOption } from '@lib/purchases';
 import { isPaidTier, tierFromProductId, type Tier } from '@lib/entitlements';
 import { planFeatures, renewalText, tierLabel } from '@lib/subscription';
+import { paywallLegalText } from '@lib/billingStore';
 
 const SHOWN_TIERS: Tier[] = ['plus', 'pro'];
 const POLL_TIMES = 8;
@@ -27,7 +28,7 @@ function planLabel(plan: PlanOption): string {
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // The plans screen. Prices and trial lengths come from the store (never typed here); the plan itself is recorded by the server
-// when Apple confirms the purchase, so after buying we ask the server a few times until it shows up.
+// when the store (Apple or Google Play) confirms the purchase, so after buying we ask the server a few times until it shows up.
 export const PaywallScreen: React.FC = () => {
   const router = useRouter();
   const userId = useAuth((state) => state.user?.id ?? null);
@@ -150,9 +151,7 @@ export const PaywallScreen: React.FC = () => {
 
       <Button label="שחזור רכישות" variant="secondary" size="lg" onPress={onRestore} loading={busy === 'restore'} disabled={busy !== null || !purchasesAvailable()} />
 
-      <Text style={styles.legal}>
-        המנוי מתחדש אוטומטית בסוף כל תקופה (חודש או שנה, לפי מה שבחרת) באותו מחיר, ומחויב בחשבון ה-Apple שלך. אפשר לבטל בכל זמן, לפחות 24 שעות לפני סוף התקופה, ב: הגדרות ← שמך ← מנויים. ביטול מפסיק את החידוש, והחבילה נשארת עד סוף התקופה ששולמה. תקופת ניסיון חינם, אם יש, מסתיימת בחיוב אוטומטי אלא אם בוטלה לפחות 24 שעות לפני סופה.
-      </Text>
+      <Text style={styles.legal}>{paywallLegalText(Platform.OS === 'android' ? 'android' : 'ios')}</Text>
       <Button label="תנאי שימוש ומדיניות פרטיות" variant="secondary" size="lg" onPress={() => router.push('/terms')} />
     </ScrollView>
   );

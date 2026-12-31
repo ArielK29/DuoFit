@@ -8,6 +8,7 @@ import {
   isPaidTier,
   tierFromProductId,
   billingPeriodOf,
+  baseProductId,
 } from './entitlements.ts';
 
 test('billingPeriodOf: the period comes from the product id, so custom RevenueCat packages still show monthly / yearly', () => {
@@ -73,4 +74,24 @@ test('PRODUCT_IDS: all four ids are different and live under the app bundle id',
   const ids = Object.values(PRODUCT_IDS);
   assert.equal(new Set(ids).size, 4);
   for (const id of ids) assert.match(id, /^com\.arielk29\.fitfriend\./);
+});
+
+// Google Play identifies a subscription as "<subscription id>:<base plan id>" in RevenueCat; the store product ids are the same as on iOS.
+test('baseProductId: drops the Google Play base plan suffix and leaves iOS ids untouched', () => {
+  assert.equal(baseProductId(`${PRODUCT_IDS.plusMonthly}:monthly`), PRODUCT_IDS.plusMonthly);
+  assert.equal(baseProductId(PRODUCT_IDS.proYearly), PRODUCT_IDS.proYearly);
+  assert.equal(baseProductId(''), '');
+});
+
+test('tierFromProductId: Google Play ids with a base plan suffix map to the same tier', () => {
+  assert.equal(tierFromProductId(`${PRODUCT_IDS.plusMonthly}:monthly`), 'plus');
+  assert.equal(tierFromProductId(`${PRODUCT_IDS.plusYearly}:yearly`), 'plus');
+  assert.equal(tierFromProductId(`${PRODUCT_IDS.proMonthly}:monthly`), 'pro');
+  assert.equal(tierFromProductId(`${PRODUCT_IDS.proYearly}:yearly`), 'pro');
+  assert.equal(tierFromProductId('com.someone.else.pro:monthly'), 'free');
+});
+
+test('billingPeriodOf: a Google Play id with a base plan suffix still shows monthly / yearly', () => {
+  assert.equal(billingPeriodOf(`${PRODUCT_IDS.plusMonthly}:monthly`, 'CUSTOM'), 'monthly');
+  assert.equal(billingPeriodOf(`${PRODUCT_IDS.proYearly}:yearly`, 'CUSTOM'), 'yearly');
 });

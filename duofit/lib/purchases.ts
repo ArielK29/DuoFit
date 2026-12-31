@@ -1,21 +1,27 @@
-// The only file that talks to RevenueCat (the layer that validates Apple receipts, renewals and refunds).
+// The only file that talks to RevenueCat (the layer that validates App Store and Google Play receipts, renewals and refunds).
 // The member id given to RevenueCat is the Supabase user id, so the webhook can write the right row.
 // Needs a real build (EAS), not Expo Go; on the web and when the key is missing everything reports "unavailable"
-// instead of failing. The key is the PUBLIC iOS SDK key (EXPO_PUBLIC_REVENUECAT_IOS_KEY), never a secret key.
+// instead of failing. The keys are the PUBLIC SDK keys (EXPO_PUBLIC_REVENUECAT_IOS_KEY, EXPO_PUBLIC_REVENUECAT_ANDROID_KEY), never a secret key.
 import { Platform } from 'react-native';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { billingPeriodOf, type BillingPeriod } from './entitlements';
+import { billingKeyFor } from './billingStore';
 
 export type PurchasesApi = typeof import('react-native-purchases').default;
 
+// Expo inlines EXPO_PUBLIC_ variables only when they are written out in full, so each key is read on its own line.
 const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_KEY ?? '';
+const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? '';
+
+function storeKey(): string | null {
+  return billingKeyFor(Platform.OS, { ios: IOS_KEY, android: ANDROID_KEY });
+}
 
 let configuredFor: string | null = null;
 
 // Loaded on demand so the web build and the tests never pull in the native module.
 function load(): PurchasesApi | null {
-  if (Platform.OS !== 'ios') return null; // Google Play Billing comes with the Play release
-  if (!IOS_KEY) return null;
+  if (!storeKey()) return null; // web, or no key for this store yet
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     return (require('react-native-purchases') as { default: PurchasesApi }).default;
@@ -34,7 +40,7 @@ export async function startPurchases(userId: string): Promise<boolean> {
   if (!api) return false;
   try {
     if (configuredFor === null) {
-      api.configure({ apiKey: IOS_KEY, appUserID: userId });
+      api.configure({ apiKey: storeKey() ?? '', appUserID: userId });
     } else if (configuredFor !== userId) {
       await api.logIn(userId);
     }
@@ -122,13 +128,13 @@ export async function restore(): Promise<boolean> {
   }
 }
 
-// Opens Apple's own "manage subscription" screen (cancel or change plan).
+// Opens the store's own "manage subscription" screen (cancel or change plan): Apple's on iPhone, Google Play's on Android.
 export async function manageSubscription(): Promise<void> {
   const api = load();
   if (!api) return;
   try {
     await api.showManageSubscriptions();
   } catch {
-    // Nothing useful to show: the member can also cancel in the iPhone Settings.
+    // Nothing useful to show: the member can also cancel in the iPhone Settings or in the Google Play app.
   }
 }
