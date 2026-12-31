@@ -97,3 +97,13 @@ test('the user id must be a real uuid (never trust a free-form string)', () => {
   assert.equal(mapEvent(ev({ app_user_id: "1' or '1'='1" }), NOW), null);
   assert.equal(mapEvent(ev({ app_user_id: '' }), NOW), null);
 });
+
+test('Google Play: a product id with a base plan suffix is mapped to the tier and stored without the suffix', () => {
+  const row = mapEvent(ev({ product_id: `${PRODUCT_IDS.proYearly}:yearly` }), NOW);
+  assert.equal(row?.tier, 'pro');
+  assert.equal(row?.productId, PRODUCT_IDS.proYearly);
+});
+
+test('Google Play: an unknown subscription with a base plan suffix is still ignored', () => {
+  assert.equal(mapEvent(ev({ product_id: 'com.someone.else.pro:monthly' }), NOW), null);
+});

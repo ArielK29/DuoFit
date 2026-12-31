@@ -36,13 +36,15 @@ export function mapEvent(raw: unknown, nowMs: number): SubscriptionRow | null {
 
   // After a product change the new product is the one that counts.
   const productId = type === 'PRODUCT_CHANGE' && typeof e.new_product_id === 'string' ? e.new_product_id : e.product_id;
-  const tier = typeof productId === 'string' ? PRODUCT_TIERS[productId] : undefined;
-  if (!tier || typeof productId !== 'string') return null; // never grant a paid tier for an unknown product
+  // Google Play sends "<subscription id>:<base plan id>"; the App Store sends the bare id. Store the bare id either way.
+  const storeId = typeof productId === 'string' ? productId.split(':')[0] : undefined;
+  const tier = storeId !== undefined ? PRODUCT_TIERS[storeId] : undefined;
+  if (!tier || storeId === undefined) return null; // never grant a paid tier for an unknown product
 
   const eventMs = num(e.event_timestamp_ms);
   if (eventMs === null) return null;
   const expiry = num(e.expiration_at_ms);
-  const base = { userId, tier, productId, eventMs };
+  const base = { userId, tier, productId: storeId, eventMs };
 
   if (GRANT_TYPES.has(type)) {
     if (expiry === null) return null;
